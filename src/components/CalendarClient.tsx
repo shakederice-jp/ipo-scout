@@ -495,43 +495,6 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
           )}
         </div>
 
-        {/* ── ロックアップ解除アラート一覧（60日以内に解除を迎える銘柄） ── */}
-        {lockupAlerts.length > 0 && (
-          <div style={{ marginTop:16, marginBottom:16, borderRadius:16, overflow:"hidden", border:"2px solid #ef4444" }}>
-            <div style={{ padding:"12px 16px", backgroundColor:"#ef4444", display:"flex", alignItems:"center", gap:8 }}>
-              <span style={{ fontSize:18 }}>🚨</span>
-              <span style={{ fontWeight:900, fontSize:14, color:"white" }}>ロックアップ解除が近い銘柄</span>
-              <span style={{ fontSize:11, color:"rgba(255,255,255,0.85)" }}>（60日以内・{lockupAlerts.length}件）</span>
-            </div>
-            <div style={{ backgroundColor:C.white, padding:"12px 16px", display:"flex", flexDirection:"column", gap:8 }}>
-              {lockupAlerts.map((a, i) => {
-                const dd = new Date(a.date);
-                const near = a.days <= 30;
-                return (
-                  <a key={i} href={level === "beginner" ? `/ipo-jp/analysis/${a.company.id}/beginner` : `/ipo-jp/analysis/${a.company.id}`} style={{
-                    display:"flex", alignItems:"center", justifyContent:"space-between", gap:10,
-                    padding:"10px 12px", borderRadius:10, textDecoration:"none",
-                    backgroundColor: near ? "#fef2f2" : "#f8fafc",
-                    border: `1px solid ${near ? "#fecaca" : "#e2e8f0"}`,
-                  }}>
-                    <div style={{ minWidth:0 }}>
-                      <div style={{ fontSize:13, fontWeight:900, color:"#082b2e", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{a.company.name}</div>
-                      <div style={{ fontSize:10, color:"#64748b" }}>{a.label}ロックアップ解除・{dd.getMonth()+1}月{dd.getDate()}日</div>
-                    </div>
-                    <div style={{
-                      textAlign:"center", padding:"6px 12px", borderRadius:8, flexShrink:0,
-                      backgroundColor: near ? "#ef4444" : C.teal,
-                    }}>
-                      <div style={{ fontSize:16, fontWeight:900, color:"white", lineHeight:1 }}>{a.days === 0 ? "本日" : a.days}</div>
-                      {a.days !== 0 && <div style={{ fontSize:8, fontWeight:700, color:"white" }}>日後</div>}
-                    </div>
-                  </a>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {/* ── IPO一覧（カレンダー下） ── */}
         <div style={{ marginTop:16 }}>
           <div style={{ marginBottom:12 }}>
@@ -690,6 +653,44 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
 
           {!loading && sorted.length === 0 && (
             <div style={{ textAlign:"center", padding:"40px 0", fontSize:13, color:C.muted }}>現在登録されている銘柄はありません</div>
+          )}
+
+          {/* 2026/11/29移動: カレンダー直下から、IPO予定企業一覧(表)の下へ移動(ユーザー要望)。
+              ロックアップ解除アラート一覧（60日以内に解除を迎える銘柄） */}
+          {lockupAlerts.length > 0 && (
+            <div style={{ marginTop:16, marginBottom:16, borderRadius:16, overflow:"hidden", border:"2px solid #ef4444" }}>
+              <div style={{ padding:"12px 16px", backgroundColor:"#ef4444", display:"flex", alignItems:"center", gap:8 }}>
+                <span style={{ fontSize:18 }}>🚨</span>
+                <span style={{ fontWeight:900, fontSize:14, color:"white" }}>ロックアップ解除が近い銘柄</span>
+                <span style={{ fontSize:11, color:"rgba(255,255,255,0.85)" }}>（60日以内・{lockupAlerts.length}件）</span>
+              </div>
+              <div style={{ backgroundColor:C.white, padding:"12px 16px", display:"flex", flexDirection:"column", gap:8 }}>
+                {lockupAlerts.map((a, i) => {
+                  const dd = new Date(a.date);
+                  const near = a.days <= 30;
+                  return (
+                    <a key={i} href={level === "beginner" ? `/ipo-jp/analysis/${a.company.id}/beginner` : `/ipo-jp/analysis/${a.company.id}`} style={{
+                      display:"flex", alignItems:"center", justifyContent:"space-between", gap:10,
+                      padding:"10px 12px", borderRadius:10, textDecoration:"none",
+                      backgroundColor: near ? "#fef2f2" : "#f8fafc",
+                      border: `1px solid ${near ? "#fecaca" : "#e2e8f0"}`,
+                    }}>
+                      <div style={{ minWidth:0 }}>
+                        <div style={{ fontSize:13, fontWeight:900, color:"#082b2e", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{a.company.name}</div>
+                        <div style={{ fontSize:10, color:"#64748b" }}>{a.label}ロックアップ解除・{dd.getMonth()+1}月{dd.getDate()}日</div>
+                      </div>
+                      <div style={{
+                        textAlign:"center", padding:"6px 12px", borderRadius:8, flexShrink:0,
+                        backgroundColor: near ? "#ef4444" : C.teal,
+                      }}>
+                        <div style={{ fontSize:16, fontWeight:900, color:"white", lineHeight:1 }}>{a.days === 0 ? "本日" : a.days}</div>
+                        {a.days !== 0 && <div style={{ fontSize:8, fontWeight:700, color:"white" }}>日後</div>}
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
           )}
 
           {/* 2026/9/12新設: 月移動リンク(フッター)。従来は画面上部の「◀▶」ボタンでしか
