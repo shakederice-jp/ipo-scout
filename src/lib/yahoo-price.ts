@@ -13,25 +13,41 @@ export function isAutoPriceSupported(exchange?: string | null): boolean {
 
 export type DailyBar = { date: string; close: number }; // date は日本時間の YYYY-MM-DD
 
+// 2026/11/29修正: 取得に1回失敗しただけで「空(取得失敗)」にしていたため、Yahoo側の一時的なエラー
+// (混雑・429など)で新規上場銘柄の株価が取れず、100万円シミュレーションが出ないことがあった。
+// 接続先を2つ(query1→query2)用意し、最大3回までやり直す。
+const YAHOO_HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function fetchChart(symbol: string, range: string): Promise<DailyBar[]> {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=${range}`;
-  try {
-    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) });
-    if (!res.ok) return [];
-    const data = await res.json();
-    const result = data?.chart?.result?.[0];
-    const ts: number[] = result?.timestamp ?? [];
-    const closes: (number | null)[] = result?.indicators?.quote?.[0]?.close ?? [];
-    const out: DailyBar[] = [];
-    for (let i = 0; i < ts.length; i++) {
-      if (closes[i] == null) continue;
-      const date = new Date(ts[i] * 1000).toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
-      out.push({ date, close: Math.round(closes[i]!) });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const host = YAHOO_HOSTS[attempt % YAHOO_HOSTS.length];
+    const url = `https://${host}/v8/finance/chart/${symbol}?interval=1d&range=${range}`;
+    try {
+      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) });
+      if (!res.ok) {
+        // 404(銘柄が存在しない)はやり直しても同じなので即終了。429/5xxなどはやり直す
+        if (res.status === 404) return [];
+        await sleep(800 * (attempt + 1));
+        continue;
+      }
+      const data = await res.json();
+      const result = data?.chart?.result?.[0];
+      const ts: number[] = result?.timestamp ?? [];
+      const closes: (number | null)[] = result?.indicators?.quote?.[0]?.close ?? [];
+      const out: DailyBar[] = [];
+      for (let i = 0; i < ts.length; i++) {
+        if (closes[i] == null) continue;
+        const date = new Date(ts[i] * 1000).toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
+        out.push({ date, close: Math.round(closes[i]!) });
+      }
+      if (out.length > 0) return out;
+      await sleep(800 * (attempt + 1));
+    } catch {
+      await sleep(800 * (attempt + 1));
     }
-    return out;
-  } catch {
-    return [];
   }
+  return [];
 }
 
 // 日足を古い順に返す(東証 .T)

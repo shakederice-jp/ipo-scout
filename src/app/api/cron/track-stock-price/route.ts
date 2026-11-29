@@ -81,6 +81,20 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // 2026/11/29追加: 上場14日以内の銘柄の株価取得に失敗したときは、失敗の割合に関係なく通知する
+  // (新規上場銘柄だけ100万円シミュレーションが出なくなるのを早く気づけるように)。
+  const newFailed = targets
+    .filter((c: any) => Date.now() - new Date(String(c.listing_date).slice(0, 10)).getTime() <= 14 * 24 * 60 * 60 * 1000)
+    .filter((c: any) => failures.some((f) => f.includes(c.name)))
+    .map((c: any) => "・" + c.name + "(" + c.ticker + ")");
+  if (newFailed.length > 0 && !(failures.length >= targets.length / 2)) {
+    await notifyAdmin(
+      "新規上場銘柄の株価取得に失敗しました",
+      ["次の銘柄は株価を取得できませんでした(100万円シミュレーションが表示されません)。", ...newFailed, "", "翌日の自動取得で復旧しない場合は、管理画面の「初値・騰落率入力」から手入力してください。"].join("\n"),
+      "warn"
+    );
+  }
+
   // 失敗が多い場合のみ管理者に通知(毎日の正常完了メールで受信箱を埋めないため)
   if (failures.length > 0 && failures.length >= targets.length / 2) {
     await notifyAdmin(

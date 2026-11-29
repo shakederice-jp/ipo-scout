@@ -107,6 +107,32 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // 2026/11/29追加: 上場して間もない銘柄(45日以内)の取得に失敗したときは、毎回お知らせする
+  // (以前は「成功が1件以上あるとき」しか通知が来ず、1銘柄だけ失敗しても気づけなかった)。
+  const recentFailed = results.filter((r) => r.startsWith("⚠️") || r.startsWith("❌"));
+  if (recentFailed.length > 0) {
+    const limit = Date.now() - 45 * 24 * 60 * 60 * 1000;
+    const recentNames = targets
+      .filter((c: any) => new Date(String(c.listing_date).slice(0, 10)).getTime() >= limit)
+      .map((c: any) => c.name);
+    const lines = recentFailed.filter((r) => recentNames.some((n: string) => r.includes(n)));
+    if (lines.length > 0) {
+      try {
+        await notifyAdmin(
+          "上場日終値の自動取得に失敗した銘柄があります",
+          [
+            ...lines,
+            "",
+            "管理画面の「初値・騰落率入力」から上場日終値を手入力すると、100万円シミュレーションも表示されます。",
+          ].join("\n"),
+          "warn"
+        );
+      } catch (e) {
+        console.error("取得失敗の通知に失敗:", e);
+      }
+    }
+  }
+
   // 管理者に結果を通知
   if (updatedCount > 0) {
     await notifyAdmin(

@@ -82,7 +82,9 @@ export async function getCompanies(): Promise<CompanyListItem[]> {
 
   return (data ?? []).map(({ extra, ...c }: any) => ({
     ...c,
-    latest_price: c.ipo_price ? (latestPrices[c.id] ?? null) : null,
+    // 2026/11/29修正: 株価履歴(stock_price_history)がまだ無い銘柄でも、初値(上場日終値)が入っていれば
+    // それを使って100万円シミュレーションを表示する(手入力した銘柄・名証/福証/札証の銘柄で表示が消えるのを防ぐ)。
+    latest_price: c.ipo_price ? (latestPrices[c.id] ?? c.initial_price ?? null) : null,
     listing_shares: listingShares(extra),
   }));
 }

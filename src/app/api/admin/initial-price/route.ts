@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   // 更新前の状態を取得（初値が「今回はじめて」入力されたかどうかを判定するため）
   const { data: before } = await supabase
     .from("ipo_companies")
-    .select("name, ticker, ipo_price, initial_price")
+    .select("name, ticker, ipo_price, initial_price, listing_date")
     .eq("id", stockId)
     .single();
 
@@ -34,6 +34,25 @@ export async function POST(req: NextRequest) {
     .eq("id", stockId);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // 2026/11/29追加: 手入力した初値を株価履歴(stock_price_history)にも1件入れる。
+  // 「公募価格で100万円買っていたら現在」の表示は株価履歴を使うため、これが無いと
+  // 手入力した銘柄(特に名証・福証・札証)では表示が出なかった。同じ日付の行が既にあれば上書きしない。
+  if (initialPrice != null && Number(initialPrice) > 0) {
+    try {
+      const priceDate = before?.listing_date
+        ? String(before.listing_date).slice(0, 10)
+        : new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      await supabase
+        .from("stock_price_history")
+        .upsert(
+          { company_id: stockId, price_date: priceDate, price: Number(initialPrice), fetched_at: new Date().toISOString() },
+          { onConflict: "company_id,price_date", ignoreDuplicates: true }
+        );
+    } catch (e) {
+      console.error("手入力初値の株価履歴への保存に失敗:", e);
+    }
+  }
 
   // X初値実況投稿：初値が「今回はじめて」入力された場合のみ投稿
   const isFirstTimeInitialPrice = before && before.initial_price == null && initialPrice != null;
