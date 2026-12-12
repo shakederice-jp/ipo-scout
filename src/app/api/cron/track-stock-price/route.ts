@@ -1,3 +1,4 @@
+import { NOT_CANCELLED_FILTER } from "@/lib/listing-cancel";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { notifyAdmin } from "@/lib/notify-admin";
@@ -36,7 +37,8 @@ export async function GET(req: NextRequest) {
     .from("ipo_companies")
     .select("id, name, ticker, listing_date, exchange")
     .lte("listing_date", today)
-    .not("ticker", "is", null);
+    .not("ticker", "is", null)
+    .or(NOT_CANCELLED_FILTER); // 2026/12/12: 上場中止の銘柄は株価を取りに行かない
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

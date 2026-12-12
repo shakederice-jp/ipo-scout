@@ -31,6 +31,8 @@ export type CompanyListItem = {
   updated_at?: string;
   latest_price: number | null;
   listing_shares: number | null;
+  // 2026/12/12追加: 状態が「上場中止」の銘柄の理由・発表日(structured_data.listing_cancel)
+  cancel_info?: { reason?: string; announced?: string } | null;
 };
 
 // 2026/9/26修正時のコメントを引き継ぎ: select列は、このデータを使う画面
@@ -45,7 +47,7 @@ export async function getCompanies(): Promise<CompanyListItem[]> {
   const { data, error } = await supabase
     .from("ipo_companies")
     .select(
-      "id, ticker, name, exchange, sector, biz_type, price_range_min, price_range_max, listing_date, listing_date_confirmed, apply_start_date, bb_start_date, lockup_90_date, lockup_180_date, status, highlight, ai_score, ai_summary, ipo_price, initial_price, price_change_rate, created_at, updated_at, extra:structured_data->extra_facts"
+      "id, ticker, name, exchange, sector, biz_type, price_range_min, price_range_max, listing_date, listing_date_confirmed, apply_start_date, bb_start_date, lockup_90_date, lockup_180_date, status, highlight, ai_score, ai_summary, ipo_price, initial_price, price_change_rate, created_at, updated_at, extra:structured_data->extra_facts, cancel:structured_data->listing_cancel"
     )
     .order("listing_date", { ascending: true });
 
@@ -80,8 +82,9 @@ export async function getCompanies(): Promise<CompanyListItem[]> {
     return before + fresh;
   };
 
-  return (data ?? []).map(({ extra, ...c }: any) => ({
+  return (data ?? []).map(({ extra, cancel, ...c }: any) => ({
     ...c,
+    cancel_info: cancel ?? null,
     // 2026/11/29修正: 株価履歴(stock_price_history)がまだ無い銘柄でも、初値(上場日終値)が入っていれば
     // それを使って100万円シミュレーションを表示する(手入力した銘柄・名証/福証/札証の銘柄で表示が消えるのを防ぐ)。
     latest_price: c.ipo_price ? (latestPrices[c.id] ?? c.initial_price ?? null) : null,

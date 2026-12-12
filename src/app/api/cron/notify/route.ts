@@ -1,3 +1,4 @@
+import { NOT_CANCELLED_FILTER } from "@/lib/listing-cancel";
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { Resend } from 'resend';
@@ -62,11 +63,11 @@ export async function GET(req: NextRequest) {
   // ユーザーがONにしても実際には何も送られない不整合があった。lockup_90_date/
   // lockup_180_dateも同じ翌週(月〜日)の範囲で取得し、対応するsectionを追加する。
   const [{ data: bbList }, { data: applyList }, { data: listingList }, { data: lockup90List }, { data: lockup180List }] = await Promise.all([
-    supabase.from('ipo_companies').select(selectFields).gte('bb_start_date', fromDate).lte('bb_start_date', toDate),
-    supabase.from('ipo_companies').select(selectFields).gte('apply_start_date', fromDate).lte('apply_start_date', toDate),
-    supabase.from('ipo_companies').select(selectFields).gte('listing_date', fromDate).lte('listing_date', toDate),
-    supabase.from('ipo_companies').select(selectFields).gte('lockup_90_date', fromDate).lte('lockup_90_date', toDate),
-    supabase.from('ipo_companies').select(selectFields).gte('lockup_180_date', fromDate).lte('lockup_180_date', toDate),
+    supabase.from('ipo_companies').select(selectFields).gte('bb_start_date', fromDate).lte('bb_start_date', toDate).or(NOT_CANCELLED_FILTER),
+    supabase.from('ipo_companies').select(selectFields).gte('apply_start_date', fromDate).lte('apply_start_date', toDate).or(NOT_CANCELLED_FILTER),
+    supabase.from('ipo_companies').select(selectFields).gte('listing_date', fromDate).lte('listing_date', toDate).or(NOT_CANCELLED_FILTER),
+    supabase.from('ipo_companies').select(selectFields).gte('lockup_90_date', fromDate).lte('lockup_90_date', toDate).or(NOT_CANCELLED_FILTER),
+    supabase.from('ipo_companies').select(selectFields).gte('lockup_180_date', fromDate).lte('lockup_180_date', toDate).or(NOT_CANCELLED_FILTER),
   ]);
 
   const hasAny = (bbList?.length ?? 0) + (applyList?.length ?? 0) + (listingList?.length ?? 0) + (lockup90List?.length ?? 0) + (lockup180List?.length ?? 0) > 0;

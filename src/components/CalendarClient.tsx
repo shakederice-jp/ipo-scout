@@ -24,6 +24,8 @@ type Company = {
   ipo_price?: number | null;
   latest_price?: number | null;
   listing_shares?: number | null; // 上場時の発行済株式数(上場前+公募)。/api/companies で計算
+  status?: string | null;          // 2026/12/12追加: 「上場中止」のとき、カードをグレー表示にする
+  cancel_info?: { reason?: string; announced?: string } | null;
 };
 
 // 2026/9/29追加: 銘柄カードの時価総額表示。
@@ -70,6 +72,8 @@ const EVENT_STYLE: Record<string, { emoji: string; color: string; bg: string }> 
 
 const CIRCLE   = ["①","②","③","④","⑤","⑥","⑦","⑧","⑨","⑩","⑪","⑫","⑬","⑭","⑮","⑯","⑰","⑱","⑲","⑳"];
 const WEEKDAYS = ["日","月","火","水","木","金","土"];
+// 2026/12/12追加: 上場承認が取り消された銘柄(status=「上場中止」)。一覧には残してグレー表示にし、カウントダウン・ロックアップ解除などの対象から外す。
+const isCancelled = (c: { status?: string | null }) => c.status === "上場中止";
 
 const C = {
   bg:     "#f0fafa",
@@ -282,6 +286,7 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
   type LockupAlert = { company: Company; label: string; date: string; days: number };
   const lockupAlerts: LockupAlert[] = [];
   companies.forEach(c => {
+    if (isCancelled(c)) return; // 上場中止の銘柄は、ロックアップ解除の対象外
     [
       { label: "90日", date: c.lockup_90_date },
       { label: "180日", date: c.lockup_180_date },
@@ -380,7 +385,7 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
           </div>
           {viewMode === "week" ? (
             <WeeklyCalendarView
-              companies={companies}
+              companies={companies.filter(c => !isCancelled(c))}
               level={level}
               anchorDate={weekAnchor}
               notes={notes}
@@ -458,9 +463,9 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
                       {ipos.map(c => (
                         <button key={c.id}
                           onClick={e => { e.stopPropagation(); jumpTo(c.id); }}
-                          title={c.name}
+                          title={isCancelled(c) ? `${c.name}（上場中止）` : c.name}
                           style={{
-                            background:C.teal, border:"none", cursor:"pointer", padding:0,
+                            background: isCancelled(c) ? "#94a3b8" : C.teal, border:"none", cursor:"pointer", padding:0,
                             width:16, height:16, borderRadius:"50%",
                             display:"flex", alignItems:"center", justifyContent:"center",
                             lineHeight:1, fontSize:10, fontWeight:900, color:"white",
@@ -537,9 +542,10 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
             const dateStr = `${d.getMonth()+1}月${d.getDate()}日（${weekStr}）`;
             const isFree = company.is_free ?? i < 2;
             const isHL = highlighted === company.id;
+            const cancelled = isCancelled(company);
             return (
               <div key={company.id} ref={el => { itemRefs.current[company.id] = el; }}
-                style={{ backgroundColor:C.white, borderRadius:14, border: isHL ? `2px solid ${C.teal}` : isFree ? `1px solid ${C.teal}` : `1px solid #fde68a`, marginBottom:12, overflow:"hidden", transition:"border .3s, box-shadow .3s", boxShadow: isHL ? `0 0 0 4px ${C.tealLt}` : "none" }}>
+                style={{ backgroundColor:C.white, opacity: cancelled ? 0.75 : 1, borderRadius:14, border: cancelled ? "1px dashed #94a3b8" : isHL ? `2px solid ${C.teal}` : isFree ? `1px solid ${C.teal}` : `1px solid #fde68a`, marginBottom:12, overflow:"hidden", transition:"border .3s, box-shadow .3s", boxShadow: isHL ? `0 0 0 4px ${C.tealLt}` : "none" }}>
                 <div style={{ padding:"12px 16px" }}>
                   {/* 2026/9/6再々修正: 従来の「左に社名・右に日付+金額」の横並び構成は、
                       画面が狭いと右側が幅を取りすぎて社名が文字単位で折り返されたり、
@@ -551,7 +557,12 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
                     <span style={{ fontSize:22, color:C.teal, lineHeight:1, flexShrink:0 }}>{CIRCLE[i] ?? `(${i+1})`}</span>
                     <div style={{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap", minWidth:0 }}>
                       <span style={{ fontSize:10, fontWeight:700, padding:"2px 6px", borderRadius:4, backgroundColor: isFree?"#dcfce7":"#fef3c7", color: isFree?"#15803d":"#92400e", flexShrink:0 }}>{isFree ? (lang === "ja" ? "無料" : "Free") : (lang === "ja" ? "有料" : "Paid")}</span>
-                      <span style={{ fontSize:18, fontWeight:900, color:C.text, lineHeight:1.3 }}>{company.name}</span>
+                      <span style={{ fontSize:18, fontWeight:900, color: cancelled ? "#64748b" : C.text, lineHeight:1.3 }}>{company.name}</span>
+                      {cancelled && (
+                        <span style={{ fontSize:11, fontWeight:900, color:"white", backgroundColor:"#64748b", borderRadius:6, padding:"2px 8px", flexShrink:0 }}>
+                          {lang === "ja" ? "上場中止" : "Listing cancelled"}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div style={{ fontSize:11, color:C.muted, marginTop:3, marginLeft:32 }}>{[company.exchange, company.sector, company.ticker].filter(Boolean).join("・")}</div>
@@ -559,7 +570,7 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
                     const t0 = new Date(); t0.setHours(0,0,0,0);
                     const l0 = new Date(company.listing_date); l0.setHours(0,0,0,0);
                     const mc = marketCapInfo(company, l0.getTime() < t0.getTime(), lang);
-                    if (!mc) return null;
+                    if (!mc || cancelled) return null;
                     return (
                       <div style={{ fontSize:11, color:C.text, marginTop:3, marginLeft:32 }}>
                         {lang === "ja" ? "時価総額" : "Market cap"} <strong>{mc.text}</strong>
@@ -572,6 +583,30 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
                     const today2 = new Date(); today2.setHours(0,0,0,0);
                     const ld = new Date(company.listing_date); ld.setHours(0,0,0,0);
                     const diff = ld.getTime() - today2.getTime();
+                    // 2026/12/12追加: 上場承認が取り消された銘柄は、カウントダウン・100万円シミュレーションを出さず、理由を表示する
+                    if (cancelled) {
+                      const ann = company.cancel_info?.announced ? new Date(company.cancel_info.announced) : null;
+                      const annStr = ann && !isNaN(ann.getTime()) ? `${ann.getMonth()+1}月${ann.getDate()}日` : null;
+                      return (
+                        <div style={{ marginTop:8, marginLeft:32 }}>
+                          <div style={{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap" }}>
+                            <span style={{ fontSize:10, color:C.muted }}>{lang === "ja" ? "上場予定だった日" : "Originally scheduled"}</span>
+                            <span style={{ fontSize:12, fontWeight:700, color:C.muted, textDecoration:"line-through" }}>{dateStr}</span>
+                          </div>
+                          <div style={{ marginTop:8, padding:"8px 12px", borderRadius:10, backgroundColor:"#f1f5f9", border:"1px solid #cbd5e1" }}>
+                            <div style={{ fontSize:12, fontWeight:900, color:"#475569" }}>
+                              {lang === "ja" ? `⛔ 新規上場の承認が取り消されました${annStr ? `（${annStr}発表）` : ""}` : "⛔ The listing approval was withdrawn"}
+                            </div>
+                            {lang === "ja" && company.cancel_info?.reason && (
+                              <div style={{ fontSize:11, color:"#475569", lineHeight:1.8, marginTop:4 }}>{company.cancel_info.reason}</div>
+                            )}
+                            <div style={{ fontSize:10, color:C.muted, marginTop:4 }}>
+                              {lang === "ja" ? "上場手続が再開され、日程が決まった場合は、この一覧を更新します。" : "If the listing process resumes and a new date is set, this list will be updated."}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
                     if (diff < 0) {
                       // 2026/9/6新設: 公募価格(ipo_price)が確定している銘柄は、
                       // 「100万円投資していたら今いくらか」をカード内にも表示する

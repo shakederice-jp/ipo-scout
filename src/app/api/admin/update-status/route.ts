@@ -18,6 +18,8 @@ export async function POST() {
   let updated = 0;
 
   for (const c of companies ?? []) {
+    // 2026/12/12追加: 上場中止の銘柄は、日付から状態を決め直さない(上場日を過ぎても「上場済」に戻さない)
+    if (c.status === "上場中止") continue;
     let newStatus = c.status;
 
     if (c.listing_date && today >= c.listing_date) {

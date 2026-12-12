@@ -1,3 +1,4 @@
+import { NOT_CANCELLED_FILTER } from "@/lib/listing-cancel";
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { Resend } from 'resend';
@@ -49,9 +50,9 @@ export async function GET(req: NextRequest) {
   const selectFields = 'id,name,ticker,bb_start_date,apply_start_date,listing_date,ai_summary,analysis_summary,structured_data';
 
   const [{ data: bbList }, { data: applyList }, { data: listingList }] = await Promise.all([
-    supabase.from('ipo_companies').select(selectFields).eq('bb_start_date', targetDate),
-    supabase.from('ipo_companies').select(selectFields).eq('apply_start_date', targetDate),
-    supabase.from('ipo_companies').select(selectFields).eq('listing_date', targetDate),
+    supabase.from('ipo_companies').select(selectFields).eq('bb_start_date', targetDate).or(NOT_CANCELLED_FILTER),
+    supabase.from('ipo_companies').select(selectFields).eq('apply_start_date', targetDate).or(NOT_CANCELLED_FILTER),
+    supabase.from('ipo_companies').select(selectFields).eq('listing_date', targetDate).or(NOT_CANCELLED_FILTER),
   ]);
 
   const hasAny = (bbList?.length ?? 0) + (applyList?.length ?? 0) + (listingList?.length ?? 0) > 0;

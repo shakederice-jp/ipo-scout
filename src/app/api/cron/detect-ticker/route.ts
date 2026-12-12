@@ -1,3 +1,4 @@
+import { NOT_CANCELLED_FILTER } from "@/lib/listing-cancel";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { notifyAdmin } from "@/lib/notify-admin";
@@ -108,7 +109,8 @@ export async function GET(req: NextRequest) {
   const { data: rawTargets, error } = await supabase
     .from("ipo_companies")
     .select("id, name, ticker, ipo_price, listing_date, initial_price")
-    .or("ticker.is.null,ipo_price.is.null");
+    .or("ticker.is.null,ipo_price.is.null")
+    .or(NOT_CANCELLED_FILTER); // 2026/12/12: 上場中止の銘柄は対象外
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -168,6 +170,7 @@ export async function GET(req: NextRequest) {
     .select("id, name, ticker, ipo_price, listing_date, initial_price")
     .not("ipo_price", "is", null)
     .not("ticker", "is", null)
+    .or(NOT_CANCELLED_FILTER)
     .gte("listing_date", since);
   for (const c of (priced ?? []) as any[]) {
     const matsuiPrices = matsuiRows.filter((r) => r.code === c.ticker && r.ipoPrice != null).map((r) => r.ipoPrice as number);

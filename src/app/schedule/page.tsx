@@ -22,6 +22,7 @@ const hasAnalysis = (c: CompanyListItem) => !!c.ai_summary || c.ai_score != null
 async function load() {
   let rows: CompanyListItem[] = [];
   try { rows = await getCompanies(); } catch { rows = []; }
+  rows = rows.filter((r) => r.status !== "上場中止"); // 2026/12/12: 上場承認が取り消された銘柄は、予定表・直近上場に載せない
   const today = todayJst();
   const upcoming = rows.filter((r) => r.listing_date && r.listing_date >= today).sort((a, b) => a.listing_date.localeCompare(b.listing_date));
   const from = addDays(today, -60);

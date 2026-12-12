@@ -1,3 +1,4 @@
+import { NOT_CANCELLED_FILTER } from "@/lib/listing-cancel";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { createClient } from "@supabase/supabase-js";
@@ -29,19 +30,22 @@ export async function POST() {
     .from("ipo_companies")
     .select("*")
     .gte("bb_start_date", fromDate)
-    .lte("bb_start_date", toDate);
+    .lte("bb_start_date", toDate)
+    .or(NOT_CANCELLED_FILTER);
 
   const { data: applyCompanies } = await supabase
     .from("ipo_companies")
     .select("*")
     .gte("apply_start_date", fromDate)
-    .lte("apply_start_date", toDate);
+    .lte("apply_start_date", toDate)
+    .or(NOT_CANCELLED_FILTER);
 
   const { data: listingCompanies } = await supabase
     .from("ipo_companies")
     .select("*")
     .gte("listing_date", fromDate)
-    .lte("listing_date", toDate);
+    .lte("listing_date", toDate)
+    .or(NOT_CANCELLED_FILTER);
 
   const hasAny = (bbCompanies?.length ?? 0) + (applyCompanies?.length ?? 0) + (listingCompanies?.length ?? 0) > 0;
   if (!hasAny) {

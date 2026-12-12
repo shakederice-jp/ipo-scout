@@ -1,3 +1,4 @@
+import { NOT_CANCELLED_FILTER } from "@/lib/listing-cancel";
 // 2026/10/21改訂(週刊PDFスライド・第2版): スライドに差し込むデータを、DBから組み立てる。
 // 方針:
 //  ・結論 → 根拠の順。結論の一文は、すべてコード(ルール)で作る。AIには書かせない(数字の誤りや断定語を防ぐため)。
@@ -290,7 +291,7 @@ export async function loadSlidesData(supabase: any): Promise<SlidesData> {
 
   // 行動ボード(今週〜再来週の21日間)
   const gFrom = brief.thisMon, gTo = addDays(brief.thisMon, 20);
-  const win3 = (col: string) => supabase.from("ipo_companies").select(LITE_FIELDS).gte(col, gFrom).lte(col, gTo);
+  const win3 = (col: string) => supabase.from("ipo_companies").select(LITE_FIELDS).gte(col, gFrom).lte(col, gTo).or(NOT_CANCELLED_FILTER);
   const [gb, ga, gl] = await Promise.all([win3("bb_start_date"), win3("apply_start_date"), win3("listing_date")]);
   const gmap = new Map<string, any>();
   [...(gb.data ?? []), ...(ga.data ?? []), ...(gl.data ?? [])].forEach((c: any) => gmap.set(c.id, c));
@@ -319,8 +320,8 @@ export async function loadSlidesData(supabase: any): Promise<SlidesData> {
   // ロックアップ解除(今後30日)
   const lockTo = addDays(today, 30);
   const [l90, l180] = await Promise.all([
-    supabase.from("ipo_companies").select("name,ticker,lockup_90_date").gte("lockup_90_date", today).lte("lockup_90_date", lockTo),
-    supabase.from("ipo_companies").select("name,ticker,lockup_180_date").gte("lockup_180_date", today).lte("lockup_180_date", lockTo),
+    supabase.from("ipo_companies").select("name,ticker,lockup_90_date").gte("lockup_90_date", today).lte("lockup_90_date", lockTo).or(NOT_CANCELLED_FILTER),
+    supabase.from("ipo_companies").select("name,ticker,lockup_180_date").gte("lockup_180_date", today).lte("lockup_180_date", lockTo).or(NOT_CANCELLED_FILTER),
   ]);
   const lockups = [
     ...((l90.data ?? []) as any[]).map((c) => ({ name: c.name as string, ticker: (c.ticker ?? null) as string | null, kind: "90日", raw: c.lockup_90_date as string })),

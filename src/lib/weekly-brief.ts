@@ -1,3 +1,4 @@
+import { NOT_CANCELLED_FILTER } from "@/lib/listing-cancel";
 // 2026/10/20新設(「時間のない資産層」向け施策・案2): 週刊ブリーフ「IPO週報」(毎週金曜18時)のデータ取得とメール本文づくり。
 //
 // ・数字・日付・社名は、すべてDB(ipo_companies)の値をコードでそのまま差し込む。AIには文章を書かせない
@@ -81,7 +82,7 @@ export async function loadBriefData(supabase: any): Promise<BriefData> {
   const nextSun = addDays(thisMon, 13);
 
   const q = (col: string, from: string, to: string) =>
-    supabase.from("ipo_companies").select(SELECT_FIELDS).gte(col, from).lte(col, to);
+    supabase.from("ipo_companies").select(SELECT_FIELDS).gte(col, from).lte(col, to).or(NOT_CANCELLED_FILTER);
 
   const [listed, listing, bb, apply, l90, l180] = await Promise.all([
     q("listing_date", thisMon, today),
