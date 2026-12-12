@@ -29,7 +29,7 @@ export type EmailSlot = "morning" | "evening" | "column";
 export const SLOT_LABEL: Record<EmailSlot, string> = {
   morning: "朝6時の便",
   evening: "夕16時の便",
-  column: "夕17時の市況コラム便",
+  column: "夕16時の市況コラム便",
 };
 
 // ---------- リンク(X経由と分かる印=utmを付ける) ----------
