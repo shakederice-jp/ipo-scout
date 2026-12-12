@@ -76,6 +76,21 @@ const DEEP_DIVE_TITLE_PREFIX = "ビジネスモデル・ストーリー・競合
 // 「新規IPO紹介」記事は、同じ内容が新規IPO承認ドラフト(x_post_drafts)でも届くため、二重にならないよう対象外にする。
 const NEW_IPO_INTRO_PREFIX = "新規IPO紹介";
 
+// 2026/12/12変更(ユーザー要望): 毎日届くX投稿メールは負担が大きく、メールをもとに投稿してもフォロワーが増えなかったため、
+// 次の種類だけをメールで送る。それ以外(経済指標・ロックアップ解除・競合比較・直近IPOの新情報・
+// 深掘り連載・IPO再掲・IPO用語/投資ワンポイントなど)のメールは廃止した。
+// (同日、「いいね」がつきやすいIPOカレンダーとAIスコア傾向は、ユーザー要望で復活させた)
+// (記事そのものは、サイトの「マーケットトレンド」には従来どおり載る。メールで届かなくなっただけ)
+//  ① 新規IPO承認ドラフト … 上場が決まった銘柄の紹介(x_post_drafts の「新規IPO承認」)
+//  ② 株価の追っかけ記事 … タイトルが「初値・その後の値動き」で始まる記事(上場2日目・10日目・1ヶ月後・ロックアップ解除前の振り返り)
+//  ③ IPOカレンダー(タイトルが「IPOカレンダー」で始まる記事)
+//  ④ AIスコア傾向(タイトルが「直近承認銘柄のスコア傾向」で始まる記事)
+// 送るものを増やしたいときは、下の2つの定数だけを変える。
+const EMAIL_DRAFT_LABELS = ["新規IPO承認"];
+const EMAIL_TREND_TITLE_PREFIXES = ["初値・その後の値動き", "IPOカレンダー", "直近承認銘柄のスコア傾向"];
+// 「新情報が無い便に、予備のメール(連載の続き・古めの記事・IPO用語)を必ず1通送る」仕組みは停止した(true に戻せば復活)
+const FALLBACK_ENABLED = false;
+
 const NEW_INFO_FRESH_HOURS = 36; // 新情報として扱う記事の鮮度(前日夕方〜当日の分が入る長さ)
 const DRAFT_FRESH_DAYS = 4; // ドラフトは取りこぼしたくないので長めに見る
 const FALLBACK_FRESH_DAYS = 7; // 予備として使う、未送信の古めの記事
@@ -199,6 +214,7 @@ async function fetchNewTrends(): Promise<TrendRow[]> {
     .eq("is_theme_article", true)
     .not("title", "like", `${DEEP_DIVE_TITLE_PREFIX}%`)
     .not("title", "like", `${NEW_IPO_INTRO_PREFIX}%`)
+    .or(EMAIL_TREND_TITLE_PREFIXES.map((p) => `title.like.${p}*`).join(","))
     .gte("fetched_at", hoursAgoIso(NEW_INFO_FRESH_HOURS))
     .order("fetched_at", { ascending: true });
   if (error || !data) return [];
@@ -257,7 +273,7 @@ async function fetchPendingDrafts(): Promise<DraftRow[]> {
     .from("x_post_drafts")
     .select("id, content, image_url, source_note, theme_label, created_at")
     .eq("theme_number", 0)
-    .in("theme_label", ["新規IPO承認", "IPO再掲"])
+    .in("theme_label", EMAIL_DRAFT_LABELS)
     .eq("included_in_digest", false)
     .gte("created_at", hoursAgoIso(DRAFT_FRESH_DAYS * 24))
     .order("created_at", { ascending: true });
@@ -521,7 +537,7 @@ export async function runAutoPost(slot: AutoPostSlot, _opts: { force?: boolean }
 
   // ② 新情報が1通も送れなかった便は、必ず中身のある予備のメールを1通送る
   // (送信に失敗した新情報があった場合は、同じ不具合で予備も失敗しやすいので予備には進まない)
-  if (okCount() === 0 && items.length === 0) {
+  if (FALLBACK_ENABLED && okCount() === 0 && items.length === 0) {
     usedFallback = true;
     const tiers: (() => Promise<SentItem | null>)[] = [
       async () => {
