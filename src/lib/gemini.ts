@@ -99,3 +99,37 @@ export async function generateJsonWithGemini(prompt: string, maxOutputTokens = 8
   if (i !== -1 && j > i) { try { return JSON.parse(t.slice(i, j + 1)); } catch {} }
   throw new Error("Geminiの返答をJSONとして読めませんでした");
 }
+
+// 2026/12/12追加: 市況コラム(market-column.ts)用。温度・出力枠・待ち時間・JSON指定を呼び出し側で決められる版。
+// 出力の途中切れ(MAX_TOKENS)や空の返答は、エラーとして投げる(切れた記事をそのままメールで送らないため)。
+export async function generateTextWithOptions(
+  prompt: string,
+  opts: { temperature?: number; maxOutputTokens?: number; timeoutMs?: number; json?: boolean } = {}
+): Promise<string> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY が設定されていません");
+  const res = await fetch(`${GEMINI_ENDPOINT}?key=${apiKey}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: opts.temperature ?? 0.8,
+        maxOutputTokens: opts.maxOutputTokens ?? 8000,
+        ...(opts.json ? { responseMimeType: "application/json" } : {}),
+      },
+    }),
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 60000),
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Gemini APIエラー: ${res.status} ${errText.slice(0, 200)}`);
+  }
+  const data = await res.json();
+  const candidate = data?.candidates?.[0];
+  const parts = candidate?.content?.parts;
+  const text = Array.isArray(parts) ? parts.filter((p: any) => !p?.thought).map((p: any) => p?.text ?? "").join("") : "";
+  if (candidate?.finishReason === "MAX_TOKENS") throw new Error("Geminiの出力が途中で打ち切られました(MAX_TOKENS)");
+  if (!text.trim()) throw new Error("Geminiからテキストが返りませんでした");
+  return text.trim();
+}

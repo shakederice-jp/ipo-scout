@@ -24,11 +24,12 @@ const supabaseForEmail = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-export type EmailSlot = "morning" | "evening";
+export type EmailSlot = "morning" | "evening" | "column";
 
 export const SLOT_LABEL: Record<EmailSlot, string> = {
   morning: "朝6時の便",
   evening: "夕16時の便",
+  column: "夕17時の市況コラム便",
 };
 
 // ---------- リンク(X経由と分かる印=utmを付ける) ----------
@@ -209,6 +210,7 @@ export interface XEmailItem {
   linkUrl: string;
   imageUrl?: string | null;
   seriesLabel?: string | null; // 例: 連載 1/3
+  extraHtml?: string; // 2026/12/12追加: 市況コラム用。リンク先の手前に差し込む補足(使った相場データ・見出しなど。HTMLはあらかじめエスケープ済みのもの)
 }
 
 export async function sendXPostEmail(item: XEmailItem): Promise<{ ok: boolean; error?: string }> {
@@ -248,6 +250,7 @@ export async function sendXPostEmail(item: XEmailItem): Promise<{ ok: boolean; e
         </div>
         <p style="margin:0;font-size:11px;color:#64748b;line-height:1.7;text-align:center">${shortUrl ? "ボタンを押すと、原稿のページが開きます。そこで「コピー」または「𝕏 この原稿で投稿する」を押してください。" : "ボタンを押すと、Xの投稿画面が原稿入りで開きます。内容を確認してから投稿してください。"}</p>
         ${shortUrl ? `<p style="margin:6px 0 0;font-size:10px;color:#94a3b8;text-align:center"><a href="${intent}" style="color:#94a3b8">Xの投稿画面を直接開く</a>（リンクが長いため、メールによっては表示されないことがあります）</p>` : ""}
+        ${item.extraHtml ?? ""}
         <p style="margin-top:16px;font-size:11px;color:#94a3b8;word-break:break-all">
           リンク先: <a href="${escapeHtml(item.linkUrl)}">${escapeHtml(item.linkUrl)}</a><br/>
           © 大手町調査室九課 自動生成システム

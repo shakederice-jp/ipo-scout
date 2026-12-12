@@ -46,7 +46,8 @@ const supabaseForAutoPost = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-export type AutoPostSlot = EmailSlot;
+// 2026/12/12: EmailSlotに市況コラム用の "column" を足したため、朝・夕の自動投稿メールの枠だけに絞る
+export type AutoPostSlot = Exclude<EmailSlot, "column">;
 
 export interface SentItem {
   kind: string;
