@@ -226,7 +226,7 @@ ${headlines.map((h) => `${h.id}. ${h.title}(${h.source})`).join("\n") || "(取�
 {"topic":"テーマを1文で","angle":"分析の切り口を3〜4つ(例: 金利・為替/需給と投資家心理/産業構造/政策)","evidence_headline_ids":[根拠にする見出しの番号を最大6つ],"topic_hashtags":["#...","#..."]}
 topic_hashtags は、このテーマで検索されやすい日本語のハッシュタグを2〜3個(例: #エヌビディア #日経平均 #データセンター #電力株 #スペースX #宇宙株)。
 `;
-  const out = await generateTextWithOptions(prompt, { temperature: 0.4, maxOutputTokens: 4000, timeoutMs: 40000, json: true });
+  const out = await generateTextWithOptions(prompt, { temperature: 0.4, maxOutputTokens: 16000, timeoutMs: 45000, json: true });
   const j = parseJsonLoose(out);
   const ids: number[] = Array.isArray(j.evidence_headline_ids) ? j.evidence_headline_ids.map((n: any) => Number(n)).filter((n: number) => Number.isFinite(n)) : [];
   const tags: string[] = Array.isArray(j.topic_hashtags) ? j.topic_hashtags.map((s: any) => String(s).trim()).filter((s: string) => /^#\S{2,20}$/.test(s)).slice(0, 3) : [];
@@ -321,6 +321,7 @@ function sanitizeTag(t: string): string | null {
 }
 
 export async function generateMarketColumn(opts: { recentTitles: string[] }): Promise<ColumnResult> {
+  const startedAt = Date.now();
   const warnings: string[] = [];
   const [quotes, hl] = await Promise.all([fetchQuotes(), fetchHeadlines()]);
   const base: ColumnResult = { ok: false, quotes, usedHeadlines: [], headlineCount: hl.headlines.length, feedReport: hl.report, warnings };
@@ -333,22 +334,31 @@ export async function generateMarketColumn(opts: { recentTitles: string[] }): Pr
   const core = picked.ids.map((id) => hl.headlines.find((h) => h.id === id)).filter((h): h is Headline => !!h);
   const others = hl.headlines.filter((h) => !core.includes(h));
 
+  // Geminiは「考える分」も出力枠を使うため、枠は大きめにとる(記事そのものは約2,500トークン)。
+  // 実行時間の上限(180秒)に収めるため、開始からの経過時間で2回目を行うか・待ち時間を決める。
   let article: Parsed | null = null;
   let feedback = "";
   let issues: string[] = [];
+  let lastError = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const raw = await generateTextWithOptions(
-      buildArticlePrompt({ topic: picked.topic, angle: picked.angle, quotes, core, others, feedback }),
-      { temperature: 0.8, maxOutputTokens: 8000, timeoutMs: 70000 }
-    );
-    article = parseArticle(raw);
-    issues = checkArticle(article);
-    const commaBad = countCommaViolations(article.body);
-    if (commaBad > 0) issues.push(`読点「、」が1文に2つ以上ある文が${commaBad}か所あります。2文に分けてください`);
-    if (issues.length === 0) break;
-    feedback = `前回の原稿には次の問題がありました。直して全文を書き直してください。\n- ${issues.join("\n- ")}`;
+    const remaining = 165000 - (Date.now() - startedAt);
+    if (remaining < 30000) break;
+    try {
+      const raw = await generateTextWithOptions(
+        buildArticlePrompt({ topic: picked.topic, angle: picked.angle, quotes, core, others, feedback }),
+        { temperature: 0.8, maxOutputTokens: attempt === 0 ? 24000 : 32000, timeoutMs: Math.min(80000, remaining - 5000) }
+      );
+      article = parseArticle(raw);
+      issues = checkArticle(article);
+      const commaBad = countCommaViolations(article.body);
+      if (commaBad > 0) issues.push(`読点「、」が1文に2つ以上ある文が${commaBad}か所あります。2文に分けてください`);
+      if (issues.length === 0) break;
+      feedback = `前回の原稿には次の問題がありました。直して全文を書き直してください。\n- ${issues.join("\n- ")}`;
+    } catch (e: any) {
+      lastError = String(e?.message ?? e);
+    }
   }
-  if (!article) return { ...base, reason: "記事を作れませんでした" };
+  if (!article) return { ...base, reason: `記事を作れませんでした${lastError ? `(${lastError})` : ""}` };
   const hardIssues = issues.filter((i) => !i.startsWith("読点"));
   if (hardIssues.length > 0) {
     return { ...base, reason: `記事が基準を満たしませんでした: ${hardIssues.join(" / ")}`, topic: picked, usedHeadlines: core };
