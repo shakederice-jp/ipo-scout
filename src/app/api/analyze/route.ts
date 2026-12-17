@@ -351,7 +351,10 @@ export async function POST(req: NextRequest) {
       // X投稿ドラフトを作成 + 2営業日後・4営業日後の再掲を予約
       // ↓ なぜ動いた/動かなかったのかをadmin画面で見えるようにするための診断メモ
       let xDraftDebug = "";
-      if (process.env.X_AUTOPOST_ENABLED === "true" && summary.insights?.[0]) {
+      // 2026/12/17: 自動書き直し(body.rewrite)のときは、新規IPO紹介としてXドラフト・再掲予約・トレンド記事を
+      // 作り直さない(すでに公開・配信済みの銘柄のため。メールが増えるのも避ける)。
+      const isRewrite = body.rewrite === true;
+      if (process.env.X_AUTOPOST_ENABLED === "true" && summary.insights?.[0] && !isRewrite) {
         try {
           function addBusinessDays(start: Date, days: number): Date {
             const result = new Date(start);
@@ -507,7 +510,7 @@ export async function POST(req: NextRequest) {
           await notifyAdmin(`⚠️ Xドラフト作成エラー: ${co.name}（分析系）`, String(e), "warn");
         }
       } else {
-        xDraftDebug = `skipped(ENABLED=${process.env.X_AUTOPOST_ENABLED ?? "未設定"} / insights件数=${summary.insights?.length ?? 0})`;
+        xDraftDebug = isRewrite ? "skipped(自動書き直しのためX下書きは作りません)" : `skipped(ENABLED=${process.env.X_AUTOPOST_ENABLED ?? "未設定"} / insights件数=${summary.insights?.length ?? 0})`;
       }
 
       return NextResponse.json({ success: true, x_draft_debug: xDraftDebug });
@@ -528,7 +531,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(parsed);
     }
 
-    const { dataNote, dataSource } = buildDataNote(co);
+    const { dataNote: baseDataNote, dataSource } = buildDataNote(co);
+    // 2026/12/17追加: 重要な新情報による自動書き直し(src/lib/auto-rewrite.ts)のとき、出典つきの最新情報を
+    // 【実データ】の後ろに足して、スコア・要約・シナリオを見直させる。管理画面からの通常のSTEP4では使わない。
+    const extraNews = typeof body.extra_news === "string" ? body.extra_news.slice(0, 3000) : "";
+    const dataNote = extraNews ? `${baseDataNote}\n\n${extraNews}` : baseDataNote;
     // 2026/9/1追加: 週次マーケット地合い・大化けテーマ調査(src/lib/market-snapshot.ts)。
     // scenariosには使わず、超短期の評価(score)とマーケットトレンド紹介文(insights)にのみ渡す。
     const marketNote = (part === "insights" || part === "score")

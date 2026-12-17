@@ -9,9 +9,13 @@
 //    (出典が確認できない情報は載せない)
 //  ・決算・増資・株価の急変など、重要な新情報(importance=high)があれば、管理者にメールで知らせ、
 //    再分析の検討を促す(分析内容の自動書き換えはしない)
+//    → 2026/12/17変更: 確認は不要との指示により、重要な新情報は「自動書き直しの待ち行列」に入れ、
+//      src/lib/auto-rewrite.ts が分析(総合評価・要約・まずここに注目・シナリオ)を書き直す。
+//      管理者への報告は金曜夕方の1通だけ(api/cron/rewrite-report)。待ち行列に入れられなかったときだけ、従来のメールで知らせる。
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { notifyAdmin, escapeHtml } from "./notify-admin";
+import { enqueueRewrite } from "./auto-rewrite";
 
 const anthropic = new Anthropic();
 const supabase = () =>
@@ -200,16 +204,24 @@ export async function runCompanyNews(opts: { limit?: number; onlyId?: string; dr
     }
   }
 
-  // 重要な新情報があれば、管理者に再分析の検討を促すメールを送る(分析内容は自動では書き換えない)
+  // 重要な新情報があれば、分析の自動書き直しの待ち行列に入れる(2026/12/17〜。管理者への確認メールは送らない)。
+  // 待ち行列に入れられなかった(テーブル未作成など)ときだけ、従来どおり再分析の検討を促すメールを送る。
   if (report.highImportance.length > 0) {
-    const body = report.highImportance
-      .map((h) =>
-        `■ ${escapeHtml(h.name)}\n` +
-        h.items.map((i) => `  ・${i.published_on} ${escapeHtml(i.headline)}\n    ${escapeHtml(i.source_url)}`).join("\n") +
-        `\n  分析ページ: https://finance-tower.com/ipo-jp/analysis/${h.id}`
-      )
-      .join("\n\n");
-    await notifyAdmin("重要な新情報あり（再分析の検討）", `分析ページの「最新情報」欄に、決算・増資・株価の急変などの新情報が追加されました。分析内容の見直しが必要かご確認ください。\n\n${body}`, "warn");
+    const notQueued: typeof report.highImportance = [];
+    for (const h of report.highImportance) {
+      const ok = await enqueueRewrite(h.id, h.items);
+      if (!ok) notQueued.push(h);
+    }
+    if (notQueued.length > 0) {
+      const body = notQueued
+        .map((h) =>
+          `■ ${escapeHtml(h.name)}\n` +
+          h.items.map((i) => `  ・${i.published_on} ${escapeHtml(i.headline)}\n    ${escapeHtml(i.source_url)}`).join("\n") +
+          `\n  分析ページ: https://finance-tower.com/ipo-jp/analysis/${h.id}`
+        )
+        .join("\n\n");
+      await notifyAdmin("重要な新情報あり（再分析の検討）", `分析ページの「最新情報」欄に、決算・増資・株価の急変などの新情報が追加されました。(自動書き直しの待ち行列に入れられなかったため、このメールでお知らせします)\n\n${body}`, "warn");
+    }
   }
   return report;
 }
