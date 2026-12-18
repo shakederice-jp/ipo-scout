@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
   // companyId未指定時: マイページ一覧表示用に、銘柄情報つきで全件返す
   const { data, error } = await result.service
     .from("favorite_companies")
-    .select("id, company_id, created_at, ipo_companies(id, name, listing_date, sector, exchange)")
+    .select("id, company_id, created_at, ipo_companies(id, name, listing_date, sector, exchange, status)")
     .eq("user_id", result.userId)
     .order("created_at", { ascending: false });
 
@@ -74,7 +74,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ favorites: data ?? [] });
+  // 2026/12/18: 対象外(名証・福証・札証のみ)の銘柄は一覧に出さない
+  const visible = (data ?? []).filter((r: any) => (Array.isArray(r?.ipo_companies) ? r.ipo_companies[0] : r?.ipo_companies)?.status !== "対象外");
+  return NextResponse.json({ favorites: visible });
 }
 
 export async function POST(req: NextRequest) {

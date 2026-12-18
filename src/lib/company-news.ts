@@ -12,6 +12,7 @@
 //    → 2026/12/17変更: 確認は不要との指示により、重要な新情報は「自動書き直しの待ち行列」に入れ、
 //      src/lib/auto-rewrite.ts が分析(総合評価・要約・まずここに注目・シナリオ)を書き直す。
 //      管理者への報告は金曜夕方の1通だけ(api/cron/rewrite-report)。待ち行列に入れられなかったときだけ、従来のメールで知らせる。
+import { NOT_HIDDEN_FILTER } from "@/lib/listing-cancel";
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { notifyAdmin, escapeHtml } from "./notify-admin";
@@ -56,7 +57,7 @@ export async function pickTargets(limit = MAX_COMPANIES_PER_RUN, onlyId?: string
   const today = todayJst();
   const from = new Date(Date.now() - 365 * DAY).toISOString().slice(0, 10);
 
-  let q = db.from("ipo_companies").select("id, name, ticker, listing_date").not("analysis_summary", "is", null);
+  let q = db.from("ipo_companies").select("id, name, ticker, listing_date").not("analysis_summary", "is", null).or(NOT_HIDDEN_FILTER); // 2026/12/18: 対象外の銘柄は調べない
   if (onlyId) q = q.eq("id", onlyId);
   else q = q.gte("listing_date", from);
   const { data: rows, error } = await q;

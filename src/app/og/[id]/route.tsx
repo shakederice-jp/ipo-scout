@@ -33,12 +33,14 @@ async function loadCompany(id: string) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!base || !key) return null;
   const filter = id.includes("-") ? `id=eq.${encodeURIComponent(id)}` : `ticker=eq.${encodeURIComponent(id.toUpperCase())}`;
-  const select = "name,ticker,exchange,sector,listing_date,price_range_min,price_range_max,ipo_price,score:analysis_summary->total_score,grade:analysis_summary->grade";
+  const select = "name,ticker,exchange,sector,status,listing_date,price_range_min,price_range_max,ipo_price,score:analysis_summary->total_score,grade:analysis_summary->grade";
   const res = await fetch(`${base}/rest/v1/ipo_companies?select=${encodeURIComponent(select)}&${filter}&limit=1`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
   });
   if (!res.ok) return null;
   const rows = await res.json();
+  // 2026/12/18: 対象外(名証・福証・札証のみ)の銘柄は、画像も作らない(標準の画像に切り替える)
+  if (Array.isArray(rows) && rows[0] && rows[0].status === "対象外") return null;
   return Array.isArray(rows) && rows[0] ? rows[0] : null;
 }
 

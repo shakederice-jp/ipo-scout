@@ -1,3 +1,4 @@
+import { HIDDEN_STATUS } from "@/lib/listing-cancel";
 import { fetchIpoCompanyById, fetchIpoCompanies, createSupabaseServerClient, createSupabaseRouteClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 import { createClient } from "@supabase/supabase-js";
@@ -60,7 +61,7 @@ async function checkAccess(companyId: string, isFreeCompany: boolean): Promise<{
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { data } = await fetchCompany(id);
-  if (!data) return { title: "銘柄分析レポート（初心者向け）" };
+  if (!data || (data as any).status === HIDDEN_STATUS) return { title: "銘柄分析レポート（初心者向け）", robots: { index: false, follow: false } };
   const co = data as any;
   const summary = co.analysis_summary?.summary ?? `${data.name}のIPO分析レポート（初心者向け）。`;
   const title = `${data.name} IPO分析レポート｜初心者向け｜大手町調査室九課`;
@@ -94,7 +95,8 @@ export default async function AnalysisBeginnerPage({ params }: { params: Promise
     fetchIpoCompanies(),
   ]);
 
-  if (!company) notFound();
+  // 2026/12/18: 対象外(名証・福証・札証のみ)の銘柄は、ページを表示しない
+  if (!company || (company as any).status === HIDDEN_STATUS) notFound();
 
   const co = company as any;
   const analysisSummary = co.analysis_summary ?? null;

@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
   // 2026/12/18追加: Yahooにデータが無い(404)銘柄は、何度やり直しても取れない(名証・福証のみの上場など)。
   // 毎日の失敗メールに混ぜず、手入力が必要な銘柄として別に扱う(上場から7日以内は毎回知らせ、その後は毎週月曜だけ)。
   const noDataLines: string[] = [];
-  const noDataNames: { name: string; ticker: string; listing_date: string }[] = [];
+  const noDataNames: { name: string; ticker: string; listing_date: string; exchange: string }[] = [];
   const todayMs = new Date(today).getTime();
 
   for (let i = 0; i < targets.length; i++) {
@@ -104,6 +104,7 @@ export async function GET(req: NextRequest) {
           name: company.name,
           ticker: company.ticker,
           listing_date: String(company.listing_date).slice(0, 10),
+          exchange: String(company.exchange ?? "未登録"),
         });
       } else {
         results.push(line);
@@ -174,10 +175,10 @@ export async function GET(req: NextRequest) {
           "手入力が必要な銘柄があります(Yahooに株価データなし)",
           [
             "次の銘柄は、Yahoo Financeに株価データがなく、自動で取得できませんでした。",
-            "名証・福証だけに上場している銘柄が多いです。",
+            "名証・福証だけに上場している銘柄が多いです。登録されている市場が実際と違っている可能性もあります(毎朝の上場市場クロスチェックが見直します)。",
             "管理画面の「マスタ管理」→「初値・騰落率入力」から手入力してください。",
             "",
-            ...showNames.map((c) => "・" + c.name + "(" + c.ticker + "・上場日 " + c.listing_date + ")"),
+            ...showNames.map((c) => "・" + c.name + "(" + c.ticker + "・上場日 " + c.listing_date + "・登録されている市場: " + c.exchange + ")"),
           ].join("\n"),
           "warn"
         );

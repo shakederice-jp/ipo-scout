@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { IpoCompany } from "@/types/ipo";
+import { NOT_HIDDEN_FILTER, HIDDEN_STATUS } from "@/lib/listing-cancel";
 
 function getEnv() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -51,6 +52,7 @@ export async function fetchIpoCompanies(): Promise<{
   const { data, error } = await supabase
     .from("ipo_companies")
     .select("id,name,sector,listing_date,ai_summary,ticker,created_at,status,highlight,ai_score,exchange,biz_type")
+    .or(NOT_HIDDEN_FILTER) // 2026/12/18: 対象外(名証・福証・札証のみ)の銘柄は除く
     .order("listing_date", { ascending: true, nullsFirst: false });
 
   if (error) {
@@ -91,6 +93,7 @@ export async function fetchIpoCompaniesForCalendar(): Promise<{
   const { data, error } = await supabase
   .from("ipo_companies")
   .select("*")
+  .or(NOT_HIDDEN_FILTER) // 2026/12/18: 対象外の銘柄は除く
   .order("listing_date", { ascending: true, nullsFirst: false });
 
   if (error) {
@@ -119,10 +122,15 @@ export async function fetchIpoCompanyById(id: string): Promise<{
   if (error || !data) {
     return { data: null, error: error?.message ?? "銘柄が見つかりません", order: null };
   }
+  // 2026/12/18: 対象外(名証・福証・札証のみ)の銘柄は、見つからないものとして扱う
+  if ((data as any).status === HIDDEN_STATUS) {
+    return { data: null, error: "銘柄が見つかりません", order: null };
+  }
 
   const { data: allData } = await supabase
     .from("ipo_companies")
     .select("id")
+    .or(NOT_HIDDEN_FILTER)
     .order("listing_date", { ascending: true, nullsFirst: false });
 
   const order = allData ? allData.findIndex((c) => c.id === id) + 1 : null;

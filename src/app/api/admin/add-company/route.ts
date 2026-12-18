@@ -82,6 +82,10 @@ export async function POST(req: NextRequest) {
       if (typeof v === "string" && v.trim()) insertRow[field] = v.trim();
     }
 
+    // 2026/12/18追加: 上場市場が空欄のまま登録されると、市場の自動確認(verify-exchange)の対象から漏れていた。
+    // 空欄のときは「未確認」にして、翌朝の自動確認で必ず確定させる。
+    if (!insertRow.exchange) insertRow.exchange = "未確認";
+
     const { data, error } = await supabase
       .from("ipo_companies")
       .insert(insertRow)

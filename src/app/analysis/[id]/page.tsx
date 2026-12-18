@@ -1,3 +1,4 @@
+import { HIDDEN_STATUS } from "@/lib/listing-cancel";
 import { fetchIpoCompanyById, fetchIpoCompanies, createSupabaseServerClient, createSupabaseRouteClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 import { createClient } from "@supabase/supabase-js";
@@ -61,7 +62,7 @@ async function checkAccess(companyId: string, isFreeCompany: boolean): Promise<{
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { data } = await fetchCompany(id);
-  if (!data) return { title: "銘柄分析レポート" };
+  if (!data || (data as any).status === HIDDEN_STATUS) return { title: "銘柄分析レポート", robots: { index: false, follow: false } };
   const co = data as any;
   const summary = co.analysis_summary?.summary ?? `${data.name}のIPO分析レポート。スコア・シナリオ・詳細分析を掲載。`;
   const score = co.analysis_summary?.total_score ?? "";
@@ -118,7 +119,8 @@ export default async function AnalysisPage({ params }: { params: Promise<{ id: s
     fetchIpoCompanies(),
   ]);
 
-  if (!company) notFound();
+  // 2026/12/18: 対象外(名証・福証・札証のみ)の銘柄は、ページを表示しない
+  if (!company || (company as any).status === HIDDEN_STATUS) notFound();
 
   const co = company as any;
   const analysisSummary = co.analysis_summary ?? null;

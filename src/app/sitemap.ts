@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { NOT_HIDDEN_FILTER } from "@/lib/listing-cancel";
 
 export default async function sitemap() {
   const supabase = createClient(
@@ -9,6 +10,7 @@ export default async function sitemap() {
   const { data: companies } = await supabase
     .from("ipo_companies")
     .select("id, ticker, listing_date")
+    .or(NOT_HIDDEN_FILTER) // 2026/12/18: 対象外(名証・福証・札証のみ)の銘柄はサイトマップに載せない
     .order("listing_date", { ascending: false });
 
   // 2026/9/5追加: トレンド記事の個別ページ(/trends/[id])を新設したことに伴い、

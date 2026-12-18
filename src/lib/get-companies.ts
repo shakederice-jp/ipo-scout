@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { NOT_HIDDEN_FILTER } from "@/lib/listing-cancel";
 
 // 2026/10/7新設: トップページの銘柄一覧データを取得する共通処理。
 // もとは src/app/api/companies/route.ts だけが持っていたが、トップページ(src/app/page.tsx)の
@@ -49,6 +50,7 @@ export async function getCompanies(): Promise<CompanyListItem[]> {
     .select(
       "id, ticker, name, exchange, sector, biz_type, price_range_min, price_range_max, listing_date, listing_date_confirmed, apply_start_date, bb_start_date, lockup_90_date, lockup_180_date, status, highlight, ai_score, ai_summary, ipo_price, initial_price, price_change_rate, created_at, updated_at, extra:structured_data->extra_facts, cancel:structured_data->listing_cancel"
     )
+    .or(NOT_HIDDEN_FILTER) // 2026/12/18: 名証・福証・札証のみの銘柄(対象外)は、カレンダー・一覧・各ページに出さない
     .order("listing_date", { ascending: true });
 
   if (error) {

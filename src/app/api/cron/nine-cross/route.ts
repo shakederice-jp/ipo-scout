@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { NOT_HIDDEN_FILTER } from "@/lib/listing-cancel";
 import { extractExtraFacts, EXTRA_FACTS_VERSION } from "@/lib/extra-facts";
 import { computeNineCross } from "@/lib/value-growth";
 import { fetchExchangeListings, fetchMatsuiNewShares, agreeNewShares, type ExchangeListing } from "@/lib/ipo-facts";
@@ -45,7 +46,8 @@ export async function GET(req: NextRequest) {
 
   const { data: companies, error } = await supabase
     .from("ipo_companies")
-    .select("id, name, ticker, listing_date, ipo_price, price_change_rate, price_range_min, price_range_max, sector, structured_data, analysis_market");
+    .select("id, name, ticker, listing_date, ipo_price, price_change_rate, price_range_min, price_range_max, sector, structured_data, analysis_market")
+    .or(NOT_HIDDEN_FILTER); // 2026/12/18: 対象外(名証・福証・札証のみ)の銘柄は計算に入れない
   if (error || !companies) {
     return NextResponse.json({ error: error?.message ?? "取得失敗" }, { status: 500 });
   }

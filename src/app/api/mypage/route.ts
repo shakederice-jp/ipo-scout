@@ -72,9 +72,9 @@ export async function GET() {
     .order("note_date", { ascending: false });
 
   // 2026/9/6新設: 「100万円投資シミュレーション」機能。ユーザーが追跡中の仮想投資一覧。
-  const { data: virtualInvestments } = await serviceSupabase
+  const { data: virtualInvestmentsAll } = await serviceSupabase
     .from("virtual_investments")
-    .select("*, ipo_companies(id, name, ticker, ipo_price, listing_date)")
+    .select("*, ipo_companies(id, name, ticker, ipo_price, listing_date, status)")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
 
@@ -83,11 +83,16 @@ export async function GET() {
   // 登録できる軽量なブックマーク一覧。無料会員でも利用可(api/favorite-companies参照)。
   // 2026/9/12追記: マイポートフォリオ表示と統合したため、上場後は「公募→現在」の
   // シミュレーション表示に切り替えられるよう ipo_price も取得するようにした。
-  const { data: favoriteCompanies } = await serviceSupabase
+  const { data: favoriteCompaniesAll } = await serviceSupabase
     .from("favorite_companies")
-    .select("id, company_id, created_at, ipo_companies(id, name, listing_date, sector, exchange, ipo_price)")
+    .select("id, company_id, created_at, ipo_companies(id, name, listing_date, sector, exchange, ipo_price, status)")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
+
+  // 2026/12/18追加: 対象外(名証・福証・札証のみ)の銘柄は、マイページの一覧にも出さない
+  const notHidden = (r: any) => (Array.isArray(r?.ipo_companies) ? r.ipo_companies[0] : r?.ipo_companies)?.status !== "対象外";
+  const virtualInvestments = (virtualInvestmentsAll ?? []).filter(notHidden);
+  const favoriteCompanies = (favoriteCompaniesAll ?? []).filter(notHidden);
 
   // 2026/9/12改修: マイポートフォリオとお気に入り銘柄を1つの表示に統合したため、
   // 株価取得の対象もこの2つのcompany_idの和集合にする(以前はvirtual_investments分のみ)。

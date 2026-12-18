@@ -1,3 +1,4 @@
+import { NOT_HIDDEN_FILTER } from "@/lib/listing-cancel";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { notifyAdmin } from "@/lib/notify-admin";
@@ -26,6 +27,7 @@ export async function GET(req: NextRequest) {
   const { data: noSummary } = await supabase
     .from("ipo_companies")
     .select("name, listing_date")
+    .or(NOT_HIDDEN_FILTER)
     .not("raw_prospectus", "is", null)
     .is("ai_summary", null);
 
@@ -38,6 +40,7 @@ export async function GET(req: NextRequest) {
  const { data: noAnalysis } = await supabase
  .from("ipo_companies")
  .select("name, listing_date")
+    .or(NOT_HIDDEN_FILTER)
  .gte("listing_date", today)
  .lte("listing_date", in7days)
  .is("analysis_summary", null);
@@ -51,6 +54,7 @@ if (noAnalysis && noAnalysis.length > 0) {
 const { data: noAnalysisEarly } = await supabase
  .from("ipo_companies")
  .select("name, listing_date")
+    .or(NOT_HIDDEN_FILTER)
  .gt("listing_date", in7days)
  .lte("listing_date", in30days)
  .is("analysis_summary", null);
@@ -64,6 +68,7 @@ if (noAnalysisEarly && noAnalysisEarly.length > 0) {
   const { data: listedNoAnalysis } = await supabase
     .from("ipo_companies")
     .select("name, listing_date")
+    .or(NOT_HIDDEN_FILTER)
     .lt("listing_date", today)
     .is("analysis_summary", null);
 
@@ -76,6 +81,7 @@ if (noAnalysisEarly && noAnalysisEarly.length > 0) {
   const { data: noStructure } = await supabase
     .from("ipo_companies")
     .select("name, listing_date")
+    .or(NOT_HIDDEN_FILTER)
     .not("raw_prospectus", "is", null)
     .is("structured_data", null);
 
@@ -84,13 +90,33 @@ if (noAnalysisEarly && noAnalysisEarly.length > 0) {
       noStructure.map(c => `  - ${c.name}（${c.listing_date}）`).join("\n"));
   }
 
+  // ④-B 上場市場が空欄・「未確認」「不明」のまま(上場日が前後30日以内)。2026/12/18追加(市場の二重チェックの見張り役)
+  // 通常は毎朝の市場クロスチェック(verify-exchange)が確定させるため、ここに出るのは自動確定できなかった銘柄。
+  const ago30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const { data: marketCandidates } = await supabase
+    .from("ipo_companies")
+    .select("name, ticker, exchange, listing_date")
+    .or(NOT_HIDDEN_FILTER)
+    .gte("listing_date", ago30)
+    .lte("listing_date", in30days);
+  const noMarket = (marketCandidates ?? []).filter((c: any) => {
+    const ex = String(c.exchange ?? "").trim();
+    return !ex || ex === "未確認" || ex === "不明";
+  });
+  if (noMarket.length > 0) {
+    issues.push(`⚠️ 上場市場が未確定のまま（${noMarket.length}件）:\n` +
+      noMarket.map((c: any) => `  - ${c.name}（${c.ticker ?? "コード未定"}・${c.listing_date}）市場=${c.exchange ?? "空欄"}`).join("\n") +
+      `\n  → 名証・福証・札証のみの銘柄は、サイトで取り上げない方針です。市場を確認し、該当すれば /ipo-jp/api/admin/cancel-listing?action=hide&code=証券コード を開いてください。`);
+  }
+
   // ⑤ 重複登録の疑いがある銘柄
   // 2026/8/31追記: 「かがやきホールディングス」と「かがやきホールディングス株式会社」が
   // 別々の行として二重登録される事故が発覚したことを受けて追加。株式会社等の法人格表記や
   // 空白の違いを無視して社名を正規化し、同じ会社とみられる行が複数あれば警告する。
   const { data: allForDupCheck } = await supabase
     .from("ipo_companies")
-    .select("id, name, listing_date");
+    .select("id, name, listing_date")
+    .or(NOT_HIDDEN_FILTER);
 
   if (allForDupCheck) {
     const normalize = (s: string) => s

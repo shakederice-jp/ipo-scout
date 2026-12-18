@@ -2,6 +2,7 @@
 // スマホ・PCのカレンダーアプリ(iPhone標準・Googleカレンダー・Outlookなど)に購読リンクを1回登録すると、
 // 上場日・BB開始日・申込開始日・ロックアップ解除日が自動で入り、日付が変わったときも自動で更新される。
 // 使えるのはCプランの会員だけ(購読リンクごとに会員を確認する。鍵は calendar_feed_tokens テーブル)。
+import { NOT_HIDDEN_FILTER } from "@/lib/listing-cancel";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const SITE_URL = "https://finance-tower.com/ipo-jp";
@@ -60,6 +61,7 @@ export async function buildCalendarIcs(supabase: SupabaseClient): Promise<string
     .from("ipo_companies")
     .select("id,name,ticker,listing_date,listing_date_confirmed,bb_start_date,apply_start_date,lockup_90_date,lockup_180_date")
     .or(`listing_date.gte.${from},bb_start_date.gte.${from},apply_start_date.gte.${from}`)
+    .or(NOT_HIDDEN_FILTER) // 2026/12/18: 対象外(名証・福証・札証のみ)の銘柄は、カレンダー配信に入れない
     .limit(400);
 
   const stamp = today.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");

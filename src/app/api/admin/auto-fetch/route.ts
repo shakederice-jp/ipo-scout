@@ -120,7 +120,9 @@ ${check.issues}
         // Step4: Supabaseに保存
         await supabase.from("ipo_companies").insert({
           name: ipo.name, ticker: ipo.ticker,
-          exchange: ipo.exchange || "グロース",
+          // 2026/12/18修正: AIが推測した市場(または「グロース」の初期値)をそのまま入れていたため、名証・福証の銘柄が
+          // 「プライム」「グロース」と誤登録された。常に「未確認」にして、市場の自動確認(verify-exchange)で確定させる。
+          exchange: "未確認",
           listing_date: ipo.listing_date || null,
           bb_start_date: ipo.bb_start_date || null,
           apply_start_date: ipo.apply_start_date || null,
