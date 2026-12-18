@@ -23,12 +23,18 @@ export async function POST(req: NextRequest) {
     .eq("id", stockId)
     .single();
 
+  // 2026/12/18追加: 騰落率が空欄のときは、公募価格と初値から自動で計算して入れる(手入力の手間と入れ忘れを防ぐ)
+  let autoRate: number | null = null;
+  if (initialPrice != null && priceChangeRate == null && before?.ipo_price && Number(initialPrice) > 0) {
+    autoRate = Math.round(((Number(initialPrice) - Number(before.ipo_price)) / Number(before.ipo_price)) * 1000) / 10;
+  }
+
   const { error } = await supabase
     .from("ipo_companies")
     .update({
       ...(initialPrice != null ? { initial_price: Number(initialPrice) } : {}),
-      ...(priceChangeRate != null ? { price_change_rate: Number(priceChangeRate) } : {}),
-      ...(status ? { status } : {}),
+      ...(priceChangeRate != null ? { price_change_rate: Number(priceChangeRate) } : autoRate != null ? { price_change_rate: autoRate } : {}),
+      ...(status ? { status } : initialPrice != null && Number(initialPrice) > 0 && before?.listing_date && String(before.listing_date).slice(0, 10) <= new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10) ? { status: "上場済" } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", stockId);
@@ -55,7 +61,14 @@ export async function POST(req: NextRequest) {
   }
 
   // X初値実況投稿：初値が「今回はじめて」入力された場合のみ投稿
-  const isFirstTimeInitialPrice = before && before.initial_price == null && initialPrice != null;
+  // 2026/12/18追加: 上場日から2日(日本時間)を過ぎた銘柄は投稿しない。
+  // 自動取得に失敗していた古い銘柄の初値を後から手入力したとき、「初値がつきました」と今ごろ投稿してしまうのを防ぐ。
+  const todayJst = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const daysSinceListing = before?.listing_date
+    ? Math.floor((new Date(todayJst).getTime() - new Date(String(before.listing_date).slice(0, 10)).getTime()) / 86400000)
+    : null;
+  const isFreshListing = daysSinceListing != null && daysSinceListing >= 0 && daysSinceListing <= 2;
+  const isFirstTimeInitialPrice = before && before.initial_price == null && initialPrice != null && isFreshListing;
   if (process.env.X_AUTOPOST_ENABLED === "true" && isFirstTimeInitialPrice && before) {
     try {
       const ipoPrice = before.ipo_price;

@@ -19,15 +19,25 @@ export type DailyBar = { date: string; close: number }; // date は日本時間�
 const YAHOO_HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function fetchChart(symbol: string, range: string): Promise<DailyBar[]> {
+// 2026/12/18追加: 取得に失敗したとき「なぜ失敗したか」を返せるようにした(通知メールに書くため)。
+//  not_found = Yahooにその銘柄のデータが無い(404。名証・福証のみの上場銘柄など) / rate_limited = 混雑・回数制限(429)
+//  http_error = その他の通信エラー / empty = 応答はあるが日足が空 / network = 通信失敗・時間切れ
+export type FetchReason = "ok" | "not_found" | "rate_limited" | "http_error" | "empty" | "network";
+export type FetchResult = { bars: DailyBar[]; reason: FetchReason; status?: number };
+
+async function fetchChartDetailed(symbol: string, range: string): Promise<FetchResult> {
+  let reason: FetchReason = "network";
+  let lastStatus: number | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
     const host = YAHOO_HOSTS[attempt % YAHOO_HOSTS.length];
     const url = `https://${host}/v8/finance/chart/${symbol}?interval=1d&range=${range}`;
     try {
       const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) });
       if (!res.ok) {
+        lastStatus = res.status;
         // 404(銘柄が存在しない)はやり直しても同じなので即終了。429/5xxなどはやり直す
-        if (res.status === 404) return [];
+        if (res.status === 404) return { bars: [], reason: "not_found", status: 404 };
+        reason = res.status === 429 ? "rate_limited" : "http_error";
         await sleep(800 * (attempt + 1));
         continue;
       }
@@ -41,18 +51,41 @@ async function fetchChart(symbol: string, range: string): Promise<DailyBar[]> {
         const date = new Date(ts[i] * 1000).toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
         out.push({ date, close: Math.round(closes[i]!) });
       }
-      if (out.length > 0) return out;
+      if (out.length > 0) return { bars: out, reason: "ok" };
+      reason = "empty";
       await sleep(800 * (attempt + 1));
     } catch {
+      reason = "network";
       await sleep(800 * (attempt + 1));
     }
   }
-  return [];
+  return { bars: [], reason, status: lastStatus };
+}
+
+async function fetchChart(symbol: string, range: string): Promise<DailyBar[]> {
+  return (await fetchChartDetailed(symbol, range)).bars;
 }
 
 // 日足を古い順に返す(東証 .T)
 export async function fetchDailyBars(ticker: string, range = "1y"): Promise<DailyBar[]> {
   return fetchChart(`${ticker}.T`, range);
+}
+
+// 失敗の理由つきで返す版(上場日終値の自動取得で使う)
+export async function fetchDailyBarsDetailed(ticker: string, range = "1y"): Promise<FetchResult> {
+  return fetchChartDetailed(`${ticker}.T`, range);
+}
+
+// 失敗理由を管理者向けの短い日本語にする
+export function describeFetchReason(r: FetchReason, status?: number): string {
+  switch (r) {
+    case "not_found": return "Yahooにこの銘柄のデータがありません(名証・福証のみの上場の可能性)";
+    case "rate_limited": return "Yahooが混雑していて断られました(429)";
+    case "http_error": return "Yahooの応答エラー(" + (status ?? "不明な番号") + ")";
+    case "empty": return "Yahooの応答に株価データが入っていません(上場直後で未反映の可能性)";
+    case "network": return "通信に失敗しました(時間切れなど)";
+    default: return "";
+  }
 }
 
 // 騰落率(%、小数第1位)。公募価格か基準の株価が無ければ null

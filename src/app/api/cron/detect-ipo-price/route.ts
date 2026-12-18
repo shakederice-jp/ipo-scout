@@ -2,7 +2,7 @@ import { NOT_CANCELLED_FILTER } from "@/lib/listing-cancel";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { notifyAdmin } from "@/lib/notify-admin";
-import { fetchDailyBars, isAutoPriceSupported } from "@/lib/yahoo-price";
+import { fetchDailyBarsDetailed, isAutoPriceSupported, describeFetchReason, type FetchReason } from "@/lib/yahoo-price";
 
 export const maxDuration = 60;
 
@@ -15,9 +15,17 @@ const getSupabase = () => createClient(
 // 2026/9/26修正: 以前は「直近5営業日の日足の最初の終値」を使っていたため、上場から数日たって
 // 実行されると上場日ではない日の終値を「上場日終値」として保存してしまうことがあった。
 // 上場日以降で最初の日足(=上場日の終値)を採用する。
-async function fetchListingDayClose(ticker: string, listingDate: string): Promise<number | null> {
-  const bars = (await fetchDailyBars(ticker, "3mo")).filter((b) => b.date >= listingDate);
-  return bars.length > 0 ? bars[0].close : null;
+// 2026/12/18修正: 失敗の理由(Yahooにデータなし/混雑/通信失敗など)も返すようにした。
+async function fetchListingDayClose(
+  ticker: string,
+  listingDate: string
+): Promise<{ price: number | null; reason: FetchReason; detail: string }> {
+  const r = await fetchDailyBarsDetailed(ticker, "3mo");
+  const bars = r.bars.filter((b) => b.date >= listingDate);
+  if (bars.length > 0) return { price: bars[0].close, reason: "ok", detail: "" };
+  // 日足は取れたが上場日以降の足がまだ無い場合は「未反映」として扱う
+  if (r.reason === "ok") return { price: null, reason: "empty", detail: describeFetchReason("empty") };
+  return { price: null, reason: r.reason, detail: describeFetchReason(r.reason, r.status) };
 }
 
 export async function GET(req: NextRequest) {
@@ -76,11 +84,30 @@ export async function GET(req: NextRequest) {
 
   const results: string[] = [];
   let updatedCount = 0;
+  // 2026/12/18追加: Yahooにデータが無い(404)銘柄は、何度やり直しても取れない(名証・福証のみの上場など)。
+  // 毎日の失敗メールに混ぜず、手入力が必要な銘柄として別に扱う(上場から7日以内は毎回知らせ、その後は毎週月曜だけ)。
+  const noDataLines: string[] = [];
+  const noDataNames: { name: string; ticker: string; listing_date: string }[] = [];
+  const todayMs = new Date(today).getTime();
 
-  for (const company of targets) {
-    const price = await fetchListingDayClose(company.ticker, String(company.listing_date).slice(0, 10));
+  for (let i = 0; i < targets.length; i++) {
+    const company = targets[i];
+    // Yahooへのアクセスが集中して断られないよう、銘柄ごとに少し間をあける
+    if (i > 0) await new Promise((r) => setTimeout(r, 1500));
+    const got = await fetchListingDayClose(company.ticker, String(company.listing_date).slice(0, 10));
+    const price = got.price;
     if (!price) {
-      results.push("⚠️ " + company.name + "(" + company.ticker + "): 株価取得失敗");
+      const line = "⚠️ " + company.name + "(" + company.ticker + "): 株価取得失敗 - " + got.detail;
+      if (got.reason === "not_found") {
+        noDataLines.push(line);
+        noDataNames.push({
+          name: company.name,
+          ticker: company.ticker,
+          listing_date: String(company.listing_date).slice(0, 10),
+        });
+      } else {
+        results.push(line);
+      }
       continue;
     }
 
@@ -135,6 +162,31 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // Yahooにデータが無い銘柄: 上場から7日以内は毎回、それ以降は月曜だけ知らせる
+  if (noDataNames.length > 0) {
+    const recentNoData = noDataNames.filter(
+      (c) => (todayMs - new Date(c.listing_date).getTime()) / 86400000 <= 7
+    );
+    const showNames = isMondayJst ? noDataNames : recentNoData;
+    if (showNames.length > 0) {
+      try {
+        await notifyAdmin(
+          "手入力が必要な銘柄があります(Yahooに株価データなし)",
+          [
+            "次の銘柄は、Yahoo Financeに株価データがなく、自動で取得できませんでした。",
+            "名証・福証だけに上場している銘柄が多いです。",
+            "管理画面の「マスタ管理」→「初値・騰落率入力」から手入力してください。",
+            "",
+            ...showNames.map((c) => "・" + c.name + "(" + c.ticker + "・上場日 " + c.listing_date + ")"),
+          ].join("\n"),
+          "warn"
+        );
+      } catch (e) {
+        console.error("手入力が必要な銘柄の通知に失敗:", e);
+      }
+    }
+  }
+
   // 管理者に結果を通知
   if (updatedCount > 0) {
     await notifyAdmin(
@@ -148,6 +200,7 @@ export async function GET(req: NextRequest) {
     success: true,
     updated: updatedCount,
     results,
+    noData: noDataLines,
     manualNeeded: manualNeeded.length,
     fetched_at: new Date().toISOString(),
   });
