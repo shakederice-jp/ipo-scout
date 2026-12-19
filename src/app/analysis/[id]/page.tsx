@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import AnalysisClient from "@/components/AnalysisClient";
 import { getLatestNews } from "@/lib/company-news";
 import { getVerifiedUser, getServiceSupabase, canReadPaidAnalysis } from "@/lib/member-auth";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import { syncPlanForUser } from "@/lib/plan-sync";
 import { toClientCompany } from "@/lib/client-company";
 import { buildKeyFacts } from "@/lib/key-facts";
@@ -29,6 +30,8 @@ async function fetchCompany(id: string) {
 // (無料枠の銘柄 / ログイン済みかつ有料プラン加入 / ログイン済みかつ単品購入済み のいずれか)
 // 2026/9/12改修: スクレイピング早期検知(paid_access_logs)のためuser_idも返すよう変更。
 async function checkAccess(companyId: string, isFreeCompany: boolean): Promise<{ hasAccess: boolean; userId: string | null }> {
+  // 2026/12/19: 公開用モードでは全銘柄を誰でも読める。ログイン中の人は本人確認だけ行う(お気に入り等のため)
+  if (SHOWCASE_MODE) { const u = await getVerifiedUser(); return { hasAccess: true, userId: u?.id ?? null }; }
   if (isFreeCompany) return { hasAccess: true, userId: null };
 
   // 2026/9/26改修: 本人確認を getSession()(クッキーを検証しない)から getUser()(認証サーバーで確認)に変更し、

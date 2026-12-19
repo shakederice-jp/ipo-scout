@@ -4,14 +4,15 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { canReadPaidAnalysis, PAID_ANALYSIS_PLANS } from "@/lib/member-auth";
 import { syncPlanForUser } from "@/lib/plan-sync";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 export async function GET(req: NextRequest) {
   const stockId  = req.nextUrl.searchParams.get("stock_id") ?? "";
   const isFreeQ  = req.nextUrl.searchParams.get("is_free") === "true";
   const freeRank = parseInt(req.nextUrl.searchParams.get("free_rank") ?? "99");
 
-  // 無料枠（上位3社）は誰でも閲覧可
-  if (isFreeQ || freeRank < 3) {
+  // 無料枠（上位3社）は誰でも閲覧可(2026/12/19: 公開用モードでは全銘柄が閲覧可)
+  if (SHOWCASE_MODE || isFreeQ || freeRank < 3) {
     return NextResponse.json({ access: true, reason: "free" });
   }
 

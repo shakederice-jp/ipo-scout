@@ -15,6 +15,7 @@ import {
 import { useState, useEffect } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PlanButton } from "@/components/PlanButton";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import { NineCrossCard, AxisBadge } from "@/components/NineCross";
 import type { NineCrossBadge } from "@/lib/value-growth";
 import { Zap, TrendingUp, Users, Shield, BarChart2, Star, ArrowUpRight, ArrowDownRight, Minus, Info, Clock, Calendar, ChevronRight, AlertTriangle } from "lucide-react";
@@ -700,7 +701,7 @@ function DeepDiveSection({deepDive}:{deepDive:any}) {
           <Info size={14} color={PRIMARY}/>
           <span style={{fontWeight:900,fontSize:14,color:DARK}}>この銘柄をもっと知る</span>
         </div>
-        <span style={{fontSize:10,fontWeight:900,padding:"3px 10px",borderRadius:20,backgroundColor:"#dcfce7",color:"#15803d"}}>🆓 無料公開</span>
+        {!SHOWCASE_MODE&&<span style={{fontSize:10,fontWeight:900,padding:"3px 10px",borderRadius:20,backgroundColor:"#dcfce7",color:"#15803d"}}>🆓 無料公開</span>}
       </div>
       <p style={{fontSize:11,color:"#64748b",lineHeight:1.7,margin:"0 0 12px"}}>
         タップして開くと、この会社が「どう儲けているか」「なぜ今上場するのか」「競合とどう違うのか」を読めます。
@@ -1102,10 +1103,12 @@ export default function AnalysisClient({company,initialAnalysis,visualizationDat
           </select>
         )}
         <div style={{display:"flex",gap:8,flexShrink:0}}>
+          {!SHOWCASE_MODE&&(
           <button onClick={()=>setShowNotify(true)} aria-label="通知設定"
             style={{display:"flex",alignItems:"center",justifyContent:"center",width:36,height:36,borderRadius:8,backgroundColor:"#0d4f52",border:"none",cursor:"pointer",color:"white",fontSize:15}}>
             🔔
           </button>
+          )}
           {showNotify&&<NotifyModal company={company} userId={userId} onClose={()=>setShowNotify(false)}/>}
           <button
             aria-label="Xでシェア"
@@ -1130,10 +1133,10 @@ export default function AnalysisClient({company,initialAnalysis,visualizationDat
             <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:12}}>
               <div style={{flex:1,minWidth:0}}>
                 <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginBottom:8}}>
-                  {isFreeCompany
+                  {!SHOWCASE_MODE&&(isFreeCompany
                     ? <span style={{fontWeight:900,fontSize:10,padding:"2px 8px",borderRadius:8,backgroundColor:"#dcfce7",color:"#15803d"}}>🆓 今月の無料公開銘柄</span>
                     : !hasAccess && <span style={{fontWeight:900,fontSize:10,padding:"2px 8px",borderRadius:8,backgroundColor:"#fef3c7",color:"#92400e"}}>🔒 詳細は有料会員限定</span>
-                  }
+                  )}
                   {company.exchange&&<span style={{fontWeight:900,fontSize:10,padding:"2px 8px",borderRadius:8,backgroundColor:"rgba(255,255,255,0.25)",color:DARK}}>{company.exchange}</span>}
                   {company.ticker&&<span style={{fontWeight:700,fontSize:10,color:MID}}>{company.ticker}</span>}
                 </div>
@@ -1197,7 +1200,7 @@ export default function AnalysisClient({company,initialAnalysis,visualizationDat
         {/* 2026/11/1新設: 友達紹介キャンペーンの案内(Xの末尾リンクが押されなかったため、Xから来た人が一番多く見る
             銘柄ページの冒頭にも、控えめな1行を置く)。対象は、有料の中身を読めず、まだログインしていない人だけ。
             サイト内のリンクなので、GA4の流入元を上書きしないよう、UTMは付けない。 */}
-        {!hasAccess&&!userId&&(
+        {!SHOWCASE_MODE&&!hasAccess&&!userId&&(
           <a href="/ipo-jp/campaign" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"10px 14px",borderRadius:12,backgroundColor:"#fef2f2",border:"1.5px solid #dc2626",textDecoration:"none"}}>
             <span style={{fontSize:12,fontWeight:900,color:"#7f1d1d",lineHeight:1.6}}>🎁 無料登録で、有料分析が2ヶ月間読み放題<span style={{display:"block",fontSize:10,fontWeight:700,color:"#b91c1c"}}>先着300名限定・クレジットカード不要</span></span>
             <span style={{fontSize:12,fontWeight:900,color:"white",backgroundColor:"#dc2626",borderRadius:20,padding:"6px 12px",whiteSpace:"nowrap"}}>くわしく →</span>
@@ -1328,7 +1331,7 @@ export default function AnalysisClient({company,initialAnalysis,visualizationDat
           )}
         </Card>
 
-        {!hasAccess && (
+        {!SHOWCASE_MODE && !hasAccess && (
           <div style={{borderRadius:14,padding:"20px",backgroundColor:"#0d4f52",color:"white",textAlign:"center"}}>
             <div style={{fontSize:15,fontWeight:900,marginBottom:6}}>🔒 ここから先は有料コンテンツです</div>
             <p style={{fontSize:12,color:"#a0d4d6",margin:"0 0 14px",lineHeight:1.7}}>
@@ -1364,7 +1367,7 @@ export default function AnalysisClient({company,initialAnalysis,visualizationDat
         )}
 
         {/* 通知促進バナー */}
-        {!userId && (
+        {!SHOWCASE_MODE && !userId && (
           <div style={{borderRadius:12,padding:"14px 16px",backgroundColor:"#fffbeb",border:"1px solid #fde68a",display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
             <div style={{display:"flex",alignItems:"center",gap:8}}>
               <span style={{fontSize:20}}>🔔</span>
@@ -1491,12 +1494,14 @@ export default function AnalysisClient({company,initialAnalysis,visualizationDat
                       {company.name}（{(company as any).ticker ?? ""}）の公募価格はブックビルディング期間終了後に決定されます。<br/>
                       価格決定後は当サイトに再度ご訪問いただくと、具体的な投資金額シミュレーションをご確認いただけます。
                     </p>
+                    {!SHOWCASE_MODE&&(
                     <button
                       onClick={() => setShowNotify(true)}
                       style={{display:"inline-flex",alignItems:"center",gap:6,padding:"10px 20px",backgroundColor:"#66c3c6",borderRadius:20,border:"none",cursor:"pointer",boxShadow:"0 2px 8px rgba(102,195,198,0.3)"}}>
                       <span style={{fontSize:14}}>🔔</span>
                       <span style={{fontSize:12,color:"white",fontWeight:900}}>通知設定をする</span>
                     </button>
+                    )}
                   </div>
                 ) : (
                   <div style={{backgroundColor:"white",padding:"16px"}}>

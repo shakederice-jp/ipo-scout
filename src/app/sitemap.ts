@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import { NOT_HIDDEN_FILTER } from "@/lib/listing-cancel";
 
 export default async function sitemap() {
@@ -30,9 +31,9 @@ export default async function sitemap() {
   const staticPages = [
     { url: baseUrl, lastModified: new Date(), changeFrequency: "daily" as const, priority: 1.0 },
     { url: `${baseUrl}/trends`, lastModified: new Date(), changeFrequency: "hourly" as const, priority: 0.9 },
-    { url: `${baseUrl}/plans`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.7 },
+    ...(SHOWCASE_MODE ? [] : [ { url: `${baseUrl}/plans`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.7 } ]), // 2026/12/19: 公開用モードでは収益関連ページを載せない
     // 2026/10/24追加(束A・⑤): 友達紹介キャンペーンの申込みページ
-    { url: `${baseUrl}/campaign`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.6 },
+    ...(SHOWCASE_MODE ? [] : [ { url: `${baseUrl}/campaign`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.6 } ]), // 2026/12/19: 公開用モードでは収益関連ページを載せない
     // 2026/10/24追加(束C・③): 税金・NISAの無料解説ページ
     { url: `${baseUrl}/tax-nisa`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.6 },
     { url: `${baseUrl}/install`, lastModified: new Date(), changeFrequency: "yearly" as const, priority: 0.4 },
@@ -43,7 +44,7 @@ export default async function sitemap() {
     { url: `${baseUrl}/methodology`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.7 },
     { url: `${baseUrl}/guide`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.8 },
     { url: `${baseUrl}/contact`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.5 },
-    { url: `${baseUrl}/tokushoho`, lastModified: new Date(), changeFrequency: "yearly" as const, priority: 0.3 },
+    ...(SHOWCASE_MODE ? [] : [ { url: `${baseUrl}/tokushoho`, lastModified: new Date(), changeFrequency: "yearly" as const, priority: 0.3 } ]), // 2026/12/19: 公開用モードでは収益関連ページを載せない
     { url: `${baseUrl}/privacy`, lastModified: new Date(), changeFrequency: "yearly" as const, priority: 0.3 },
     { url: `${baseUrl}/terms`, lastModified: new Date(), changeFrequency: "yearly" as const, priority: 0.3 },
   ];

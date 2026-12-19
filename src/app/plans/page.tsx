@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import { PlanButton } from "@/components/PlanButton";
 import { PLAN_CATALOG, PLAN_ORDER, SINGLE_PRICE } from "@/lib/plan-catalog";
 
@@ -72,6 +74,7 @@ const faqs = [
 ];
 
 export default function PlansPage() {
+  if (SHOWCASE_MODE) notFound(); // 2026/12/19: 公開用モードでは料金・紹介ページを出さない
   return (
     <div style={{ backgroundColor: C.light, minHeight: "100vh", fontFamily: "'Noto Sans JP',sans-serif" }}>
 

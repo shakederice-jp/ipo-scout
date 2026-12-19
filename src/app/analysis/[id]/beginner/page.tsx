@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import AnalysisClient from "@/components/AnalysisClient";
 import { getLatestNews } from "@/lib/company-news";
 import { getVerifiedUser, getServiceSupabase, canReadPaidAnalysis } from "@/lib/member-auth";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import { syncPlanForUser } from "@/lib/plan-sync";
 import { toClientCompany } from "@/lib/client-company";
 import { notFound } from "next/navigation";
@@ -28,6 +29,8 @@ async function fetchCompany(id: string) {
 // (このページ経由でも有料コンテンツにアクセスできるため、片方だけ対応すると
 // もう片方が抜け道になってしまう)。
 async function checkAccess(companyId: string, isFreeCompany: boolean): Promise<{ hasAccess: boolean; userId: string | null }> {
+  // 2026/12/19: 公開用モードでは全銘柄を誰でも読める。ログイン中の人は本人確認だけ行う(お気に入り等のため)
+  if (SHOWCASE_MODE) { const u = await getVerifiedUser(); return { hasAccess: true, userId: u?.id ?? null }; }
   if (isFreeCompany) return { hasAccess: true, userId: null };
 
   // 2026/9/26改修: 本人確認を getSession()(クッキーを検証しない)から getUser()(認証サーバーで確認)に変更し、

@@ -7,6 +7,7 @@ import { CheckoutButton } from "@/components/CheckoutButton";
 import WeeklyBriefSignup from "@/components/WeeklyBriefSignup";
 import WeeklySlidesList from "@/components/WeeklySlidesList";
 import CalendarFeedCard from "@/components/CalendarFeedCard";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 const PRIMARY = "#66c3c6";
 const DARK = "#082b2e";
@@ -437,7 +438,8 @@ export default function MyPage() {
           </Section>
         )}
         </div>
-        <div style={{ order: 4 }}>
+        {!SHOWCASE_MODE && (
+<div style={{ order: 4 }}>
         {/* 3. 友達招待プログラム */}
         <Section icon={<Gift size={16} />} title="友達招待プログラム">
           {/* 2026/9/6追加: X(旧Twitter)のプロフィールで「先着300名限定」特典を
@@ -545,17 +547,22 @@ export default function MyPage() {
           </div>
         </Section>
         </div>
+)}
         <div style={{ order: 5 }}>
         {/* 3.5 IPO週報(2026/10/20新設・案2): 毎週金曜18時の無料メール。受け取る／止めるをここで切り替える */}
         <WeeklyBriefSignup style={{ borderRadius: 16, padding: 20, marginBottom: 16 }} />
 
         {/* 3.6 週刊スライド(2026/10/20新設・案2): 公開中のPDFスライド。有料会員だけ開ける */}
-        <div id="weekly-slides" />
-        <WeeklySlidesList style={{ borderRadius: 16, padding: 20, marginBottom: 16 }} />
+        {!SHOWCASE_MODE && (
+<><div id="weekly-slides" />
+        <WeeklySlidesList style={{ borderRadius: 16, padding: 20, marginBottom: 16 }} /></>
+)}
 
         {/* 3.7 予定の自動登録(2026/10/24新設・束A①): カレンダー購読リンク。Cプランの会員だけ */}
-        <div id="calendar-feed" />
-        <CalendarFeedCard style={{ borderRadius: 16, padding: 20, marginBottom: 16 }} />
+        {!SHOWCASE_MODE && (
+<><div id="calendar-feed" />
+        <CalendarFeedCard style={{ borderRadius: 16, padding: 20, marginBottom: 16 }} /></>
+)}
         </div>
         <div style={{ order: 8 }}>
         {/* 6. カレンダーメモ・損益履歴 */}
@@ -595,7 +602,8 @@ export default function MyPage() {
         </div>
           </div>
           <div className="mp-right">
-        <div style={{ order: 2 }}>
+        {!SHOWCASE_MODE && (
+<div style={{ order: 2 }}>
        {/* 2. プラン・契約状況 */}
        <Section icon={<CreditCard size={16} />} title="プラン・契約状況">
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
@@ -634,7 +642,9 @@ export default function MyPage() {
           </div>
         </Section>
         </div>
-        <div style={{ order: 6 }}>
+)}
+        {!SHOWCASE_MODE && (
+<div style={{ order: 6 }}>
         {/* 4. 通知設定 */}
         <Section icon={<Bell size={16} />} title="通知設定">
           <p style={{ fontSize: 11, color: "#64748b", marginBottom: 14 }}>毎週金曜18時に翌週のIPOイベントをメールでお知らせします。</p>
@@ -666,7 +676,9 @@ export default function MyPage() {
           )}
         </Section>
         </div>
-        <div style={{ order: 7 }}>
+)}
+        {!SHOWCASE_MODE && (
+<div style={{ order: 7 }}>
         {/* 5. 購入済みレポート */}
         <Section icon={<ShoppingBag size={16} />} title="購入済みレポート">
           {data.purchases.length === 0 ? (
@@ -687,6 +699,7 @@ export default function MyPage() {
           )}
         </Section>
         </div>
+)}
           </div>
         </div>
 

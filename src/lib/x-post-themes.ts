@@ -5,6 +5,7 @@ import { parseYenToOku } from "./ipo-revenue-chart";
 import { fetchCompetitorFinancials } from "./competitor-financials";
 import { notifyAdmin } from "./notify-admin";
 import { isAutoPriceSupported } from "./yahoo-price";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 // 2026/9/2追加: 「②経済指標・イベント速報」テーマで、economic_eventsテーブルに
 // 実績値が保存されていない(日付・種類・ラベルのみ)ため、Claude Haiku + web検索で
@@ -1016,14 +1017,17 @@ ${STYLE_GUIDE}
 // EDINET取得は行わず、既に生成済みのanalysis_deep_diveのテキストを要約するのみ
 // のため、タイムアウトリスクは低い。
 // 3要素すべてが揃っている銘柄のみを対象にする(銘柄ごとに一度だけ・external_idで重複防止)。
+// 2026/12/19: 公開用モードでは全銘柄を無料で公開するため、「一部無料」ではなく「公開中」とする
+const DEEP_DIVE_CLOSING = SHOWCASE_MODE
+  ? "くわしい企業分析は、解説ページにて公開中です。"
+  : "くわしい企業分析は、解説ページにて一部無料で公開中です。";
 const DEEP_DIVE_TREND_STYLE = `
 # 文体ルール(厳守)
 - ですます調の読み物として書く(IR速報風の体言止めにはしない)
 - 「💼儲けの仕組み」「📖上場までのストーリー」「⚖️競合との違い」の3つの見出しを立て、それぞれ2〜3文程度の短い段落でまとめる
 - 全体で500〜700文字程度に収めること(元の文章を要約・凝縮すること)
 - 「買うべき」「投資すべき」等の断定的な投資助言・煽り文句は書かないこと
-- 最後に一行、「くわしい企業分析は、解説ページにて一部無料で公開中です。」という一文を、この文言のまま添えること(URLは含めない)
-  (2026/9/25修正: 分析ページには有料会員限定のパートもあるため「無料で公開中」ではなく「一部無料で公開中」とする)
+- 最後に一行、「${DEEP_DIVE_CLOSING}」という一文を、この文言のまま添えること(URLは含めない)
 - URLは含めない
 `;
 

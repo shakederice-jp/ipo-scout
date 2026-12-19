@@ -7,6 +7,7 @@
 // 日付のあつかい: 画面を開いている人の時計(日本時間を想定)の「日付」だけを使い、時刻は扱わない。
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 type Company = {
   id: string;
@@ -241,7 +242,8 @@ export default function WeeklyCalendarView({
 
       {/* 案内 */}
       <div style={{ padding: "10px 14px 14px" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginBottom: 8 }}>
+        {!SHOWCASE_MODE && (
+<div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginBottom: 8 }}>
           <a href="/ipo-jp/mypage#weekly-slides" style={{ fontSize: 12, fontWeight: 700, color: C.nav, textDecoration: "none", border: `1.5px solid ${C.teal}`, borderRadius: 20, padding: "6px 14px" }}>
             📄 この週のスライドを読む（C フルパックプラン）
           </a>
@@ -249,6 +251,7 @@ export default function WeeklyCalendarView({
             🗓️ 予定を自動でカレンダーに登録（C フルパックプラン）
           </a>
         </div>
+)}
         <div style={{ fontSize: 10, color: C.muted, textAlign: "center", lineHeight: 1.7 }}>
           銘柄名をタップ → 分析ページ｜「＋メモ」→ メモ・損益を記録｜日程は変更されることがあります
         </div>

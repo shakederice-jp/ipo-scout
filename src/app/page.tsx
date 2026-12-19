@@ -9,6 +9,7 @@ import { TOP_FAQ } from "@/lib/ipo-faq";
 import { companySlug, todayJst } from "@/lib/jp-format";
 import { Zap, Crown, AlertCircle, User } from "lucide-react";
 import { withBase } from "@/lib/base-path";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 // 2026/9/14改修(追記⑩ロングテールキーワード対応): 「IPOカレンダー」「IPOスケジュール」を
 // 前方に出したtitle/descriptionに変更。
@@ -109,13 +110,13 @@ export default async function Home({
       `}</style>
 
       {/* 決済結果バナー */}
-      {params.checkout === "success" && (
+      {!SHOWCASE_MODE && params.checkout === "success" && (
         <div style={{ margin:"12px 16px 0", borderRadius:12, padding:"10px 16px", display:"flex", alignItems:"center", gap:8, backgroundColor:"#dcfce7", border:"1px solid #bbf7d0" }}>
           <span style={{ fontSize:16 }}>🎉</span>
           <p style={{ fontSize:13, fontWeight:700, color:"#15803d", margin:0 }}>お支払いが完了しました。プレミアムプランへようこそ！</p>
         </div>
       )}
-      {params.checkout === "cancel" && (
+      {!SHOWCASE_MODE && params.checkout === "cancel" && (
         <div style={{ margin:"12px 16px 0", borderRadius:12, padding:"10px 16px", display:"flex", alignItems:"center", gap:8, backgroundColor:"#fffbeb", border:"1px solid #fde68a" }}>
           <AlertCircle size={14} color="#d97706" />
           <p style={{ fontSize:13, color:"#92400e", margin:0 }}>決済はキャンセルされました。</p>
@@ -191,19 +192,22 @@ export default async function Home({
         <aside className="top-sidebar" style={{ flex:"0 0 300px", minWidth:280, display:"flex", flexDirection:"column", gap:12 }}>
 
           {/* 料金プランページへのリンク */}
-          <a href="/ipo-jp/plans" style={{ ...cardStyle, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 16px", backgroundColor:"#e8f9f9", textDecoration:"none", border:"1.5px solid #66c3c6" }}>
+          {!SHOWCASE_MODE && (
+<a href="/ipo-jp/plans" style={{ ...cardStyle, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 16px", backgroundColor:"#e8f9f9", textDecoration:"none", border:"1.5px solid #66c3c6" }}>
             <div>
               <div style={{ fontSize:12, fontWeight:900, color:"#082b2e" }}>📋 料金プランを見る</div>
               <div style={{ fontSize:10, color:"#2a7a7e", marginTop:2 }}>無料〜¥4,890/月・有料3プラン比較</div>
             </div>
             <span style={{ fontSize:16, color:"#66c3c6" }}>→</span>
           </a>
+)}
 
           {/* 2026/11/1新設(集客施策2): IPO週報(無料)のメールアドレスだけの申込み欄 */}
           <WeeklyBriefSignup compact style={{ marginBottom:0 }} />
 
           {/* 購入パネル */}
-          <div style={cardStyle}>
+          {!SHOWCASE_MODE && (
+<div style={cardStyle}>
             <div style={{ padding:"12px 16px", backgroundColor:"#66c3c6", display:"flex", alignItems:"center", gap:8 }}>
               <Crown size={16} color="#082b2e" />
               <div>
@@ -218,6 +222,7 @@ export default async function Home({
               </p>
             </div>
           </div>
+)}
 
           {/* トレンドページへのリンク */}
           <TrendsLinkCard />
@@ -237,20 +242,22 @@ export default async function Home({
           <a href="/ipo-jp/mypage" style={{ ...cardStyle, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:2, padding:"12px 16px", backgroundColor:"#f59e0b", border:"2px solid #d97706", textDecoration:"none", color:"white", boxShadow:"0 2px 8px rgba(245,158,11,0.25)" }}>
             <div style={{ display:"flex", alignItems:"center", gap:8, fontWeight:900, fontSize:14 }}>
               <User size={16} color="white" />
-              👤 マイページ・通知設定
+              {SHOWCASE_MODE ? "👤 マイページ" : "👤 マイページ・通知設定"}
             </div>
-            <div style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,0.9)" }}>無料会員登録（課金不要）でご利用いただけます</div>
+            <div style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,0.9)" }}>{SHOWCASE_MODE ? "会員登録（メールアドレスのみ）でお気に入り登録などが使えます" : "無料会員登録（課金不要）でご利用いただけます"}</div>
           </a>
 
           {/* 2026/9/6追加: 紹介プログラムがマイページの奥にしかなく気づかれにくかったため、
               トップページからも露出させる導線。マイページの「友達招待プログラム」に遷移する。 */}
-          <a href="/ipo-jp/campaign" style={{ ...cardStyle, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 16px", backgroundColor:"#fef2f2", textDecoration:"none", border:"1.5px solid #dc2626" }}>
+          {!SHOWCASE_MODE && (
+<a href="/ipo-jp/campaign" style={{ ...cardStyle, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 16px", backgroundColor:"#fef2f2", textDecoration:"none", border:"1.5px solid #dc2626" }}>
             <div>
               <div style={{ fontSize:12, fontWeight:900, color:"#082b2e" }}>🎁 紹介で有料分析＋週刊スライド2ヶ月読み放題（SNSでの紹介もOK）</div>
               <div style={{ fontSize:10, color:"#b91c1c", marginTop:2, fontWeight:700 }}>🎉 先着300名限定キャンペーン実施中</div>
             </div>
             <span style={{ fontSize:16, color:"#dc2626" }}>→</span>
           </a>
+)}
 
 {/* サービス説明・免責一言 */}
 <div style={{ ...cardStyle, padding:"12px 14px", backgroundColor:"#f8fefe", display:"flex", alignItems:"flex-start", gap:8 }}>
@@ -261,7 +268,8 @@ export default async function Home({
           </div>
 
           {/* 通知案内 */}
-          <div style={{ ...cardStyle, padding:16 }}>
+          {!SHOWCASE_MODE && (
+<div style={{ ...cardStyle, padding:16 }}>
             <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
               <Zap size={16} color="#66c3c6" />
               <span style={{ fontWeight:900, fontSize:13, color:"#082b2e" }}>通知サービス</span>
@@ -276,6 +284,7 @@ export default async function Home({
               </div>
             ))}
           </div>
+)}
 
         </aside>
       </div>

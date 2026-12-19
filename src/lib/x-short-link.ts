@@ -13,6 +13,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "crypto";
 import { xIntentUrl } from "./x-serialize";
+import { SHOWCASE_MODE } from "./showcase";
 
 export const SITE_URL = "https://finance-tower.com/ipo-jp";
 export const CAMPAIGN_URL = `${SITE_URL}/campaign?utm_source=x&utm_medium=social&utm_campaign=referral`;
@@ -20,6 +21,7 @@ export const CAMPAIGN_URL = `${SITE_URL}/campaign?utm_source=x&utm_medium=social
 // ---------- キャンペーンの案内文 ----------
 
 export function campaignTail(): string | null {
+  if (SHOWCASE_MODE) return null; // 2026/12/19: 公開用モードでは紹介キャンペーンの案内を付けない
   if ((process.env.X_CAMPAIGN_TAIL ?? "").toLowerCase() === "off") return null;
   return `🎁友達紹介キャンペーン実施中（先着300名限定）\n登録だけで、有料分析と週刊スライドが2ヶ月読み放題。\n${CAMPAIGN_URL}`;
 }

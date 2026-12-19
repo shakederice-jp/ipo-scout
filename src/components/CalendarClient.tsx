@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useApp } from "@/contexts/AppContext";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import WeeklyCalendarView from "@/components/WeeklyCalendarView";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 type Company = {
   id: string;
@@ -516,7 +517,8 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
             </a>
           </div>
 
-          <div style={{ backgroundColor:"#e8f9f9", border:"1.5px solid #b3e8ea", borderRadius:12, padding:"12px 16px", marginBottom:16, display:"flex", alignItems:"flex-start", gap:10 }}>
+          {!SHOWCASE_MODE && (
+<div style={{ backgroundColor:"#e8f9f9", border:"1.5px solid #b3e8ea", borderRadius:12, padding:"12px 16px", marginBottom:16, display:"flex", alignItems:"flex-start", gap:10 }}>
             <span style={{ fontSize:18, flexShrink:0 }}>📋</span>
             <div>
               <div style={{ fontWeight:900, fontSize:13, color:"#082b2e", marginBottom:2 }}>
@@ -533,6 +535,7 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
               </p>
             </div>
           </div>
+)}
 
           {loading && <div style={{ textAlign:"center", padding:"40px 0", color:C.muted, fontSize:13 }}>データを読み込み中...</div>}
 
@@ -556,7 +559,7 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
                   <div style={{ display:"flex", alignItems:"center", gap:10 }}>
                     <span style={{ fontSize:22, color:C.teal, lineHeight:1, flexShrink:0 }}>{CIRCLE[i] ?? `(${i+1})`}</span>
                     <div style={{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap", minWidth:0 }}>
-                      <span style={{ fontSize:10, fontWeight:700, padding:"2px 6px", borderRadius:4, backgroundColor: isFree?"#dcfce7":"#fef3c7", color: isFree?"#15803d":"#92400e", flexShrink:0 }}>{isFree ? (lang === "ja" ? "無料" : "Free") : (lang === "ja" ? "有料" : "Paid")}</span>
+                      {!SHOWCASE_MODE && <span style={{ fontSize:10, fontWeight:700, padding:"2px 6px", borderRadius:4, backgroundColor: isFree?"#dcfce7":"#fef3c7", color: isFree?"#15803d":"#92400e", flexShrink:0 }}>{isFree ? (lang === "ja" ? "無料" : "Free") : (lang === "ja" ? "有料" : "Paid")}</span>}
                       <span style={{ fontSize:18, fontWeight:900, color: cancelled ? "#64748b" : C.text, lineHeight:1.3 }}>{company.name}</span>
                       {cancelled && (
                         <span style={{ fontSize:11, fontWeight:900, color:"white", backgroundColor:"#64748b", borderRadius:6, padding:"2px 8px", flexShrink:0 }}>

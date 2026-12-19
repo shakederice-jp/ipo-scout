@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import { OFFICIAL_REFERRAL_CODE } from "@/lib/referral";
 import { PLAN_CATALOG } from "@/lib/plan-catalog";
 
@@ -14,6 +16,7 @@ export const metadata: Metadata = {
 const C = { teal: "#66c3c6", nav: "#0d4f52", dark: "#082b2e", light: "#f0fafa", border: "#b3e8ea", mid: "#2a7a7e" };
 
 export default function CampaignPage() {
+  if (SHOWCASE_MODE) notFound(); // 2026/12/19: 公開用モードでは料金・紹介ページを出さない
   const c = PLAN_CATALOG.plan_c;
   // 登録画面へ。公式コードを付けて渡す(ReferralCapture が預かり、友達の招待コードがあればそちらを優先する)
   const joinHref = `/ipo-jp/auth?ref=${OFFICIAL_REFERRAL_CODE}&utm_source=campaign&utm_medium=page&utm_campaign=referral`;

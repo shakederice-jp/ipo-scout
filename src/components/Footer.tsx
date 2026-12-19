@@ -11,6 +11,7 @@
 // (特定商取引法に基づく表記・プライバシーポリシー・お問い合わせ)に絞り、
 // 各リンクにwhiteSpace:"nowrap"を指定して文字単位の折り返しを防いだ。
 import FooterLevelSwitch from "@/components/FooterLevelSwitch";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 // 姉妹サイト(2026/11/19新設): 大手町調査室九課の全サイトへの相互リンク。
 const SISTER_SITES: [string, string][] = [
@@ -36,7 +37,9 @@ export default function Footer() {
       {/* 2026/10/24改修(束C・⑨): ヘッダーから移した入口。表示の切替(📖/🎓)・料金と購入・トレンド。 */}
       <FooterLevelSwitch />
       <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap" as const, gap: 10, marginBottom: 14 }}>
-        <a href="/ipo-jp/plans" style={{ fontSize: 12, fontWeight: 800, color: "#ffffff", backgroundColor: "#f59e0b", border: "1px solid #d97706", borderRadius: 18, padding: "6px 14px", textDecoration: "none", whiteSpace: "nowrap" as const }}>💳 料金・購入</a>
+        {!SHOWCASE_MODE && (
+<a href="/ipo-jp/plans" style={{ fontSize: 12, fontWeight: 800, color: "#ffffff", backgroundColor: "#f59e0b", border: "1px solid #d97706", borderRadius: 18, padding: "6px 14px", textDecoration: "none", whiteSpace: "nowrap" as const }}>💳 料金・購入</a>
+)}
         <a href="/ipo-jp/trends" style={{ fontSize: 12, fontWeight: 700, color: "#0d4f52", backgroundColor: "#e0f7f8", border: "1px solid #66c3c6", borderRadius: 18, padding: "6px 14px", textDecoration: "none", whiteSpace: "nowrap" as const }}>📡 トレンド</a>
         <a href="/ipo-jp/install" style={{ fontSize: 12, fontWeight: 700, color: "#0d4f52", backgroundColor: "#e0f7f8", border: "1px solid #66c3c6", borderRadius: 18, padding: "6px 14px", textDecoration: "none", whiteSpace: "nowrap" as const }}>📲 ホーム画面に追加</a>
       </div>
@@ -64,8 +67,12 @@ export default function Footer() {
         <a href="/ipo-jp/mypage" style={{ fontSize: 12, fontWeight: 700, color: "#0d4f52", textDecoration: "none", whiteSpace: "nowrap" as const }}>マイページ（無料登録）</a>
       </div>
       <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap" as const, gap: 16, marginBottom: 10 }}>
-        <a href="/ipo-jp/tokushoho" style={{ fontSize: 11, color: "#66c3c6", textDecoration: "none", whiteSpace: "nowrap" as const }}>特定商取引法に基づく表記</a>
-        <span style={{ color: "#e2e8f0" }}>|</span>
+        {!SHOWCASE_MODE && (
+          <>
+            <a href="/ipo-jp/tokushoho" style={{ fontSize: 11, color: "#66c3c6", textDecoration: "none", whiteSpace: "nowrap" as const }}>特定商取引法に基づく表記</a>
+            <span style={{ color: "#e2e8f0" }}>|</span>
+          </>
+        )}
         <a href="/ipo-jp/privacy" style={{ fontSize: 11, color: "#66c3c6", textDecoration: "none", whiteSpace: "nowrap" as const }}>プライバシーポリシー</a>
         <span style={{ color: "#e2e8f0" }}>|</span>
         {/* 2026/9/12新設: 転載・スクレイピング禁止等を明記した利用規約ページへのリンクを追加 */}

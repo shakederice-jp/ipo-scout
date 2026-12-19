@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 type Status = "loading" | "ok" | "not_logged_in" | "not_premium" | "error";
 
@@ -68,10 +69,12 @@ export default function FavoriteArticlesPage() {
             <p style={{ fontSize: 13, color: "#374151", margin: "0 0 16px", lineHeight: 1.8 }}>
               お気に入りの読み込みに失敗しました。時間をおいて再度お試しください。
             </p>
-            <Link href="/plans"
+            {!SHOWCASE_MODE && (
+<Link href="/plans"
               style={{ fontSize: 13, fontWeight: 700, color: "white", backgroundColor: "#f59e0b", padding: "10px 20px", borderRadius: 8, textDecoration: "none" }}>
               プランを見る
             </Link>
+)}
           </div>
         )}
 

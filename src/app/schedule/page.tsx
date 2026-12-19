@@ -4,6 +4,7 @@ import { todayJst, jpDate, shortDate, priceRangeText, yen, pctText, companySlug 
 import { Page, Crumbs, H1, Lead, Card, H2, P, Table, RelatedLinks, Disclaimer, JsonLd, C } from "@/components/PageParts";
 import WeeklyBriefSignup from "@/components/WeeklyBriefSignup";
 import TrendsLinkCard from "@/components/TrendsLinkCard";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 // 2026/10/18新設(SEO・GEO対応): 「IPO スケジュール 2026」などで検索する人向けの一覧表ページ。
 // 登録済みの銘柄から自動で作る(銘柄の追加・上場日の更新は、30分以内に手作業なしで反映される)。
@@ -106,10 +107,12 @@ export default async function SchedulePage() {
       </Lead>
 
       {/* 2026/10/24追加(束C・⑨): 無料で読める範囲の案内。読点は1文に1つ以下 */}
-      <div style={{ backgroundColor: "#e8f9f9", border: "1.5px solid #66c3c6", borderRadius: 12, padding: "10px 14px", marginBottom: 12, fontSize: 13, color: "#0d4f52", lineHeight: 1.8 }}>
+      {!SHOWCASE_MODE && (
+<div style={{ backgroundColor: "#e8f9f9", border: "1.5px solid #66c3c6", borderRadius: 12, padding: "10px 14px", marginBottom: 12, fontSize: 13, color: "#0d4f52", lineHeight: 1.8 }}>
         <strong>毎月2銘柄は無料で読めます。</strong>毎月最初の2銘柄の分析レポートは、登録なしでご覧いただけます。
         <a href="/ipo-jp/plans" style={{ color: C.nav, fontWeight: 800, marginLeft: 6, whiteSpace: "nowrap" }}>プランを見る →</a>
       </div>
+)}
 
       {/* 2026/10/24追加(束C・⑨): トップページと同じ「マーケットトレンド」カード */}
       <TrendsLinkCard marginBottom={12} />

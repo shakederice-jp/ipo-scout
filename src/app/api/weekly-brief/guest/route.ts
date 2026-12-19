@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { getServiceSupabase } from "@/lib/member-auth";
 import { guestUrl, verifyGuest } from "@/lib/weekly-brief-token";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 // 2026/11/1新設(集客施策2): ログイン(会員登録)なしで、メールアドレスだけでIPO週報を申し込めるようにする入り口。
 // ・POST … { email, website } 申込み。確認メールを送る(本人が「登録を完了する」を押して初めて配信対象になる＝二重確認)。
@@ -89,7 +90,9 @@ export async function GET(req: NextRequest) {
     if (error) return page("登録できませんでした", "時間をおいて、もう一度お試しください。");
     return page(
       "IPO週報の登録が完了しました",
-      `次の金曜18時から、IPO週報をお届けします。<br/><br/>🎁 <a href="/ipo-jp/campaign" style="color:#b91c1c;font-weight:700">無料会員登録で、有料分析が2ヶ月間読み放題(先着300名限定)</a>`
+      SHOWCASE_MODE
+        ? `次の金曜18時から、IPO週報をお届けします。`
+        : `次の金曜18時から、IPO週報をお届けします。<br/><br/>🎁 <a href="/ipo-jp/campaign" style="color:#b91c1c;font-weight:700">無料会員登録で、有料分析が2ヶ月間読み放題(先着300名限定)</a>`
     );
   }
   const { error } = await supabase.from("weekly_brief_guests").delete().eq("id", g);

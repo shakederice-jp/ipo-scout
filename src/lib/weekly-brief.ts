@@ -9,6 +9,7 @@ import { NOT_CANCELLED_FILTER } from "@/lib/listing-cancel";
 //   (有料会員向けの詳細版PDFスライドは、別途作成。作成後に、このメールにリンクを足す)
 // ・売買の助言にならないよう、「参考」「判断はご自身で」の注記を付ける。
 import { todayJst, shortDate, yen, pctText } from "@/lib/jp-format";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 const SITE_URL = "https://finance-tower.com/ipo-jp";
 
@@ -169,7 +170,9 @@ function gradeTag(grade: string): string {
 }
 
 // slidesUrl: 今週号のPDFスライドが公開済みのとき、有料会員向けのメールにだけ付ける(2026/10/20追加)
-export function buildBriefHtml(d: BriefData, opts: { paid: boolean; unsubscribeUrl: string; slidesUrl?: string }): string {
+export function buildBriefHtml(d: BriefData, opts0: { paid: boolean; unsubscribeUrl: string; slidesUrl?: string }): string {
+  // 2026/12/19: 公開用モードでは、会員の区別なく全員に同じ内容(注目点つき)を送る。スライド(有料)の案内とプランの案内は付けない
+  const opts = SHOWCASE_MODE ? { ...opts0, paid: true, slidesUrl: undefined } : opts0;
   const sec = (title: string, body: string) =>
     `<div style="background:white;border:1px solid #b3e8ea;border-radius:12px;padding:16px 18px;margin-bottom:14px">
        <h3 style="margin:0 0 10px;font-size:14px;color:#082b2e">${title}</h3>${body}
@@ -250,7 +253,7 @@ export function buildBriefHtml(d: BriefData, opts: { paid: boolean; unsubscribeU
 <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#f4fbfc">
   <div style="background:#0d4f52;padding:16px 24px;border-radius:12px 12px 0 0">
     <h2 style="color:white;margin:0;font-size:16px">📰 IPO週報｜${esc(shortDate(d.thisMon))}〜${esc(shortDate(d.thisFri))}の週</h2>
-    <p style="color:#a0d4d6;margin:4px 0 0;font-size:12px">担当：大手町調査室九課${opts.paid ? "｜有料会員向け" : ""}</p>
+    <p style="color:#a0d4d6;margin:4px 0 0;font-size:12px">担当：大手町調査室九課${opts.paid && !SHOWCASE_MODE ? "｜有料会員向け" : ""}</p>
   </div>
   <div style="background:#f4fbfc;padding:18px 0 0">
     <p style="color:#082b2e;font-size:13px;line-height:1.8;margin:0 0 14px">週末に、来週のIPOの予定と今週の結果を、3分で確認できるようにまとめました。</p>

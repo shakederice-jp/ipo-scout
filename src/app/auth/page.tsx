@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useReferralStatus } from "@/components/ReferralStatus";
 import { NEXT_COOKIE } from "@/lib/post-login";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 
 export default function AuthPage() {
   const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
@@ -183,7 +184,7 @@ export default function AuthPage() {
           </div>
         )}
 
-        {mode === "signup" && (
+        {!SHOWCASE_MODE && mode === "signup" && (
           <div style={{ marginBottom:"24px" }}>
             <label style={{ display:"block", fontSize:"12px", fontWeight:"700", color:"#2a7a7e", marginBottom:"6px" }}>紹介コード（任意）</label>
             <input type="text" value={refCode} onChange={e => setRefCode(e.target.value)}
