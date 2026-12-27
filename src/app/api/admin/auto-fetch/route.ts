@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { isInvestmentCorporation } from "@/lib/edinet";
+import { isInvestmentCorporation, isSameCompanyName } from "@/lib/edinet";
 
 
 function extractJson(text: string): string {
@@ -28,9 +28,15 @@ export async function POST() {
     const supabase = createSupabaseServerClient();
     if (!supabase) throw new Error("Supabase接続エラー");
 
-    // 既存ティッカーを取得
-    const { data: existing } = await supabase.from("ipo_companies").select("ticker");
-    const existingTickers = new Set((existing || []).map((r: any) => r.ticker));
+    // 既存の銘柄を取得(証券コードと会社名の両方で重複を判定するため)
+    // 2026/12/27修正: 以前は証券コードだけで「登録済みか」を判定していた。EDINET自動検出で先に登録された銘柄は
+    // 証券コードがまだ空のため、ここで別の銘柄として二重に登録されていた(ヒューマンアジャスト等)。
+    // 会社名(株式会社の有無・全角半角・空白の違いを無視)でも照合し、登録済みなら新規追加せず、空欄の項目だけ補う。
+    const { data: existing } = await supabase
+      .from("ipo_companies")
+      .select("id, name, ticker, listing_date, bb_start_date, apply_start_date");
+    const existingRows: any[] = existing || [];
+    const existingTickers = new Set(existingRows.map((r: any) => r.ticker).filter(Boolean));
 
     // IPOスケジュールを取得
     const html = await fetch("https://96ut.com/ipo/schedule.php?year=2026").then(r => r.text());
@@ -54,7 +60,32 @@ ${sourceText}
     const parsedIpos = JSON.parse(parseText);
     const ipos: any[] = Array.isArray(parsedIpos) ? parsedIpos : [];
     // 2026/10/24追加: 投資法人(J-REIT等)は対象外。スケジュール表には載っていても取り込まない
-    const newIpos = ipos.filter(ipo => !existingTickers.has(ipo.ticker) && !isInvestmentCorporation(ipo.name));
+    const candidates = ipos.filter(ipo => ipo?.name && !isInvestmentCorporation(ipo.name));
+    const newIpos: any[] = [];
+    let filled = 0;
+    for (const ipo of candidates) {
+      const sameRow = existingRows.find(r =>
+        (ipo.ticker && r.ticker && r.ticker === ipo.ticker) || isSameCompanyName(r.name, ipo.name)
+      );
+      if (sameRow) {
+        // 登録済み: 空欄になっている証券コード・日付だけを補う(すでに入っている値は書き換えない)
+        const patch: Record<string, any> = {};
+        if (!sameRow.ticker && ipo.ticker) patch.ticker = ipo.ticker;
+        if (!sameRow.listing_date && ipo.listing_date) patch.listing_date = ipo.listing_date;
+        if (!sameRow.bb_start_date && ipo.bb_start_date) patch.bb_start_date = ipo.bb_start_date;
+        if (!sameRow.apply_start_date && ipo.apply_start_date) patch.apply_start_date = ipo.apply_start_date;
+        if (Object.keys(patch).length > 0) {
+          const { error: upErr } = await supabase.from("ipo_companies").update(patch).eq("id", sameRow.id);
+          if (!upErr) { Object.assign(sameRow, patch); filled++; }
+        }
+        continue;
+      }
+      if (ipo.ticker && existingTickers.has(ipo.ticker)) continue;
+      newIpos.push(ipo);
+      // 同じ表の中に同じ会社が2行あっても二重登録しないよう、登録予定として一覧に加えておく
+      existingRows.push({ id: "", name: ipo.name, ticker: ipo.ticker ?? null });
+      if (ipo.ticker) existingTickers.add(ipo.ticker);
+    }
 
     let added = 0;
     const errors: string[] = [];
@@ -140,6 +171,7 @@ ${check.issues}
     return NextResponse.json({
       added,
       skipped: ipos.length - newIpos.length,
+      filled,
       errors: errors.length > 0 ? errors : undefined,
     });
 

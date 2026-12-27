@@ -96,6 +96,8 @@ export default function AdminPage() {
   const [deleteCompanyId, setDeleteCompanyId] = useState("");
   const [deleteCompanyLoading, setDeleteCompanyLoading] = useState(false);
   const [deleteCompanyResult, setDeleteCompanyResult] = useState<string | null>(null);
+  const [mergeLoading, setMergeLoading] = useState(false);
+  const [mergeResult, setMergeResult] = useState<string | null>(null);
   const [econResult, setEconResult] = useState<string | null>(null);
   const [referralStats, setReferralStats] = useState<{ completed: number; cap: number; remaining: number } | null>(null);
   // 2026/11/13追加: 紹介機能の診断(どこで止まっているかを調べる)
@@ -575,7 +577,7 @@ export default function AdminPage() {
     try {
       const res = await fetch("/ipo-jp/api/admin/auto-fetch", { method:"POST" });
       const data = await res.json();
-      setAutoResult(data.error ? `❌ ${data.error}` : `✅ ${data.added}件追加・${data.skipped}件スキップ`);
+      setAutoResult(data.error ? `❌ ${data.error}` : `✅ ${data.added}件追加・${data.skipped}件スキップ${data.filled ? `・登録済み${data.filled}件の空欄を補完` : ""}`);
     } catch { setAutoResult("❌ 通信エラー"); }
     setAutoLoading(false);
   };
@@ -694,6 +696,31 @@ export default function AdminPage() {
   // 誤って登録された銘柄(空の重複行等)を安全に削除できるようにする。
   // 削除は取り消せないため、確認ダイアログで会社名を明示し、
   // API側でも会社名の一致確認を行ってから削除する二重チェックにしている。
+  // 2026/12/27追加: 同じ会社が二重に登録されたとき、まとめて1つに整理する(先に内容を見せて、了承してから実行)
+  const handleMergeDuplicates = async () => {
+    setMergeLoading(true); setMergeResult(null);
+    try {
+      const post = (execute: boolean) => fetch("/ipo-jp/api/admin/merge-duplicates", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ execute }),
+      }).then(r => r.json());
+      const plan = await post(false);
+      if (plan.error) { setMergeResult(`❌ ${plan.error}`); setMergeLoading(false); return; }
+      if (!plan.groups || plan.groups.length === 0) { setMergeResult("✅ 重複している銘柄はありません"); setMergeLoading(false); return; }
+      const text = plan.groups.map((g: any) =>
+        `・${g.name}: ${g.remove.length}件を削除し、分析データの多い1件を残します` +
+        (g.fill_fields.length > 0 ? `(残す側の空欄を補います)` : "")
+      ).join("\n");
+      if (!confirm(`次の銘柄の重複を整理します。\n\n${text}\n\n削除した行は元に戻せません。実行しますか？`)) { setMergeLoading(false); return; }
+      const res = await post(true);
+      if (res.error) setMergeResult(`❌ ${res.error}`);
+      else if (res.failed?.length) setMergeResult(`⚠️ 一部失敗: ${res.failed.join(" / ")}`);
+      else setMergeResult(`✅ ${res.merged.length}件の重複を整理しました: ${res.merged.join("、")}`);
+      const updated = await fetch("/ipo-jp/api/admin/companies").then(r => r.json());
+      if (Array.isArray(updated)) setCompanies(updated);
+    } catch { setMergeResult("❌ 通信エラー"); }
+    setMergeLoading(false);
+  };
+
   const handleDeleteCompany = async () => {
     if (!deleteCompanyId) return;
     const target = companies.find(c => c.id === deleteCompanyId);
@@ -946,6 +973,13 @@ export default function AdminPage() {
                       {deleteCompanyLoading?"削除中...":"🗑 削除する"}
                     </button>
                     {deleteCompanyResult && <p style={{ marginTop:8, fontSize:11, color:deleteCompanyResult.startsWith("❌")?"#dc2626":"#166534" }}>{deleteCompanyResult}</p>}
+                    <div style={{ marginTop:12, paddingTop:12, borderTop:"1px dashed #e2e8f0" }}>
+                      <p style={{ fontSize:11, color:"#64748b", margin:"0 0 8px" }}>同じ会社が二重に登録されているときは、こちらで自動的に1つにまとめられます(実行前に内容を確認できます)。</p>
+                      <button onClick={handleMergeDuplicates} disabled={mergeLoading} style={btnStyle("#0369a1", mergeLoading)}>
+                        {mergeLoading?"確認中...":"🧹 重複銘柄を整理する"}
+                      </button>
+                      {mergeResult && <p style={{ marginTop:8, fontSize:11, color:mergeResult.startsWith("❌")||mergeResult.startsWith("⚠️")?"#dc2626":"#166534" }}>{mergeResult}</p>}
+                    </div>
                   </div>
                   <hr style={{ border:"none", borderTop:"1px solid #e2e8f0" }}/>
                   <div>

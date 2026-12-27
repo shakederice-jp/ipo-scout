@@ -184,6 +184,25 @@ const { data: edinetCompanyList } = await supabase
           results.push(`⏭️ 既上場企業のため除外: ${companyName}（証券コード: ${knownListed.security_code}）`);
           continue;
         }
+        // 2026/12/27追加: 登録の直前に、いまの登録状況をもう一度確認する。
+        // この実行の冒頭で取得した一覧は、その後に管理画面の「IPO情報自動取得」などで追加された銘柄を含まないため、
+        // 同じ会社を二重に登録してしまうことがあった(ヒューマンアジャスト等)。会社名と証券コードの両方で照合する。
+        {
+          const { data: freshList } = await supabase.from("ipo_companies").select("id, name, ticker, edinet_doc_id, raw_prospectus");
+          const already = (freshList ?? []).find((r: any) =>
+            isNameMatch(companyName, r.name) || (doc.secCode && r.ticker && String(doc.secCode).slice(0, 4) === String(r.ticker).slice(0, 4))
+          );
+          if (already) {
+            if (!already.edinet_doc_id) {
+              await supabase.from("ipo_companies").update({ edinet_doc_id: docId }).eq("id", already.id);
+              results.push(`📋 書類ID自動設定: ${companyName} → ${docId}`);
+            } else {
+              results.push(`スキップ（登録済み）: ${companyName}`);
+            }
+            ipoList?.push({ id: already.id, name: already.name, edinet_doc_id: already.edinet_doc_id ?? docId, raw_prospectus: already.raw_prospectus ?? null });
+            continue;
+          }
+        }
         try {
           const claude = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
           const analysisMsg = await claude.messages.create({

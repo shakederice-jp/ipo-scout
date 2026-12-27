@@ -133,7 +133,7 @@ if (noAnalysisEarly && noAnalysisEarly.length > 0) {
     if (dupGroups.length > 0) {
       issues.push(`🚨 重複登録の疑いがある銘柄（${dupGroups.length}件）:\n` +
         dupGroups.map(g => `  - ${g.map(c => `「${c.name}」（${c.listing_date ?? "日付未定"}）`).join(" と ")}`).join("\n") +
-        `\n  → admin画面の「🛠 手動実行ツール」内「🗑 銘柄を削除」で、不要な方を削除してください。`);
+        `\n  → admin画面の「🛠 手動実行ツール」内「🗑 銘柄を削除」にある「🧹 重複銘柄を整理する」を押すと、自動で1つにまとめられます。`);
     }
   }
 
