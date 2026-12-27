@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
-import { createInfographic } from "@/lib/infographic";
 import { isAdminRequest } from "@/lib/admin-auth";
 
 export async function GET(req: NextRequest) {
@@ -51,43 +50,6 @@ export async function GET(req: NextRequest) {
   } catch (e: any) {
     results.last_cron = { ok: false, detail: e?.message };
   }
-
-  // インフォグラフィック生成チェック(実際にテスト用の1枚を生成してみて、パイプライン全体が動くか確認する)
-  // 2026/8/29、fal.aiへの依存(FAL_KEY)を廃止し、CSSグラデーションのみの背景に変更。
-  // さらに同日、デザインを「売上高の推移」棒グラフ中心に変更し、その後
-  // 「売上は伸びているが利益は赤字」を同時に見せられるよう経常利益(profit)も
-  // グラフに追加したため、テストデータにも黒字/赤字が混在するダミーの利益推移を渡し、
-  // 色分け(黒字=水色バー・赤字=赤バー)の描画までテストする。
-  try {
-    const testUrl = await createInfographic({
-      companyId: "healthcheck-test",
-      companyName: "テスト株式会社",
-      sector: "サービス業",
-      grade: "B",
-      score: 72,
-      chartData: [
-        { label: "22/3期", value: 3.2, profit: -0.6 },
-        { label: "23/3期", value: 5.8, profit: -0.3 },
-        { label: "24/3期", value: 9.1, profit: 0.4 },
-        { label: "25/3期", value: 14.6, profit: 1.2 },
-      ],
-      hook: "国内シェアNo.1のニッチ市場で、4期連続の増収増益を続ける成長企業。",
-    });
-    results.infographic = testUrl
-      ? { ok: true, detail: "生成成功(下の画像を確認してください)", url: testUrl }
-      : { ok: false, detail: "生成に失敗しました。詳細はVercelのFunction Logsを確認してください" };
-  } catch (e: any) {
-    results.infographic = { ok: false, detail: e?.message ?? String(e) };
-  }
-
-  // 新規IPO承認時にインフォグラフィックを自動生成するかどうかのフラグ。
-  // 上のテストが成功していても、このフラグがtrueでなければ実運用では自動生成されない。
-  results.x_autopost_flag = {
-    ok: process.env.X_AUTOPOST_ENABLED === "true",
-    detail: process.env.X_AUTOPOST_ENABLED === "true"
-      ? "有効(新規IPO承認時に自動生成されます)"
-      : `現在の設定値: ${process.env.X_AUTOPOST_ENABLED ?? "(未設定)"} → 有効になっていないため、新規IPO承認時に自動生成されません`,
-  };
 
   const allOk = Object.values(results).every(r => r.ok);
   return NextResponse.json({ ok: allOk, results, checked_at: new Date().toISOString() });

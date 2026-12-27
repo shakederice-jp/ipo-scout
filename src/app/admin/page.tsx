@@ -20,25 +20,12 @@ export default function AdminPage() {
   const [autoResult, setAutoResult] = useState<string | null>(null);
   const [notifyLoading, setNotifyLoading] = useState(false);
   const [notifyResult, setNotifyResult] = useState<string | null>(null);
-  // 2026/9/19追加: X自動投稿の文字数上限(長文投稿がAPI経由で通るか)を確認するためのテスト投稿ツール
-  const [testPostText, setTestPostText] = useState("");
-  const [testPostLoading, setTestPostLoading] = useState(false);
-  const [testPostResult, setTestPostResult] = useState<string | null>(null);
-  // 2026/9/19追加: 3回/日の自動投稿(本実装)を、スケジュール(cron)を待たずに手動で1回試すためのツール。
-  // スロット(朝/夜1/夜2)ごとに優先テーマ→他テーマ穴埋め→連載続きの順で本番Xアカウントに実際に投稿される。
-  const [autoPostLoading, setAutoPostLoading] = useState<string | null>(null);
-  const [autoPostResult, setAutoPostResult] = useState<string | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
   const [healthResult, setHealthResult] = useState<any | null>(null);
   const [dbCheckLoading, setDbCheckLoading] = useState(false);
   const [dbCheckResult, setDbCheckResult] = useState<any | null>(null);
   const [marketSnapshotLoading, setMarketSnapshotLoading] = useState(false);
   const [marketSnapshotResult, setMarketSnapshotResult] = useState<any | null>(null);
-  const [infoBackfillLoading, setInfoBackfillLoading] = useState(false);
-  const [infoBackfillResult, setInfoBackfillResult] = useState<any | null>(null);
-  const [infoForceLoading, setInfoForceLoading] = useState(false);
-  const [infoForceResult, setInfoForceResult] = useState<any | null>(null);
-  const [infoForceOffset, setInfoForceOffset] = useState(0);
 
   const [companies, setCompanies] = useState<any[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string>("");
@@ -104,13 +91,6 @@ export default function AdminPage() {
   const [econLabel, setEconLabel] = useState("");
   const [econLoading, setEconLoading] = useState(false);
   const [manualAddName, setManualAddName] = useState("");
-  const [manualAddTicker, setManualAddTicker] = useState("");
-  const [manualAddExchange, setManualAddExchange] = useState("グロース");
-  const [manualAddListingDate, setManualAddListingDate] = useState("");
-  const [manualAddEdinetDocId, setManualAddEdinetDocId] = useState("");
-  const [manualAddSector, setManualAddSector] = useState("");
-  const [manualAddBizType, setManualAddBizType] = useState("");
-  const [manualAddSummary, setManualAddSummary] = useState("");
   const [manualAddLoading, setManualAddLoading] = useState(false);
   const [manualAddResult, setManualAddResult] = useState<string | null>(null);
   const [deleteCompanyId, setDeleteCompanyId] = useState("");
@@ -610,50 +590,6 @@ export default function AdminPage() {
     setNotifyLoading(false);
   };
 
-  // 2026/9/19追加: 自動投稿の文章を280文字超(500〜800文字)にできるか、実際にXへテスト投稿して確認するツール。
-  // 本番のXアカウントに実際に投稿されるため、内容を確認してから実行すること(結果次第でこの後の設計を決める)。
-  const handleTestXPost = async () => {
-    if (!testPostText.trim()) { setTestPostResult("❌ 投稿文を入力してください"); return; }
-    setTestPostLoading(true); setTestPostResult(null);
-    try {
-      const res = await fetch("/ipo-jp/api/admin/test-x-post", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: testPostText }),
-      });
-      const data = await res.json();
-      setTestPostResult(
-        data.success
-          ? `✅ 投稿成功(${data.textLength}文字)。Xで実際の見え方を確認してください。`
-          : `❌ 投稿失敗(${data.textLength ?? testPostText.length}文字): ${data.error ?? "不明なエラー"}`
-      );
-    } catch { setTestPostResult("❌ 通信エラー"); }
-    setTestPostLoading(false);
-  };
-
-  // 2026/9/19追加→2026/10/18改修: X投稿(1日2回・メール送信方式)を、cronの時刻を待たずにその場で1回実行するツール。
-  // X APIへの投稿はせず、未送信の新情報(新規IPO承認・マーケットトレンド記事など)を1件1通のメールで送ります。
-  const handleRunAutoPost = async (slot: "morning" | "evening") => {
-    setAutoPostLoading(slot); setAutoPostResult(null);
-    try {
-      const res = await fetch("/ipo-jp/api/admin/run-auto-post", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slot }),
-      });
-      const data = await res.json();
-      if (data.error) {
-        setAutoPostResult(`❌ ${data.error}`);
-      } else if ((data.sent ?? 0) > 0) {
-        const titles = (data.items ?? []).filter((i: any) => i.ok).map((i: any) => `${i.kind}｜${i.title}`).join(" / ");
-        setAutoPostResult(`✅ ${data.sent}通のメールを送信しました${data.usedFallback ? "(新情報が無かったため予備の原稿)" : ""}: ${titles}${data.failed ? `(送信失敗 ${data.failed}件)` : ""}`);
-      } else {
-        setAutoPostResult(`⚠️ 送信なし: ${data.reason ?? "不明"}${data.failed ? `(送信失敗 ${data.failed}件)` : ""}`);
-      }
-    } catch { setAutoPostResult("❌ 通信エラー"); }
-    setAutoPostLoading(null);
-  };
-
   const handleHealthCheck = async () => {
     setHealthLoading(true); setHealthResult(null);
     try {
@@ -661,26 +597,6 @@ export default function AdminPage() {
       setHealthResult(await res.json());
     } catch(e) { setHealthResult({ ok:false, error:String(e) }); }
     setHealthLoading(false);
-  };
-
-  const handleInfographicBackfill = async () => {
-    setInfoBackfillLoading(true); setInfoBackfillResult(null);
-    try {
-      const res = await fetch("/ipo-jp/api/admin/backfill-infographics", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({}) });
-      setInfoBackfillResult(await res.json());
-    } catch(e) { setInfoBackfillResult({ error:String(e) }); }
-    setInfoBackfillLoading(false);
-  };
-
-  const handleInfographicForceRegen = async () => {
-    setInfoForceLoading(true); setInfoForceResult(null);
-    try {
-      const res = await fetch("/ipo-jp/api/admin/backfill-infographics", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ force:true, offset:infoForceOffset }) });
-      const data = await res.json();
-      setInfoForceResult(data);
-      if (typeof data.nextOffset === "number") setInfoForceOffset(data.nextOffset);
-    } catch(e) { setInfoForceResult({ error:String(e) }); }
-    setInfoForceLoading(false);
   };
 
   const handleDbCheck = async () => {
@@ -722,6 +638,21 @@ export default function AdminPage() {
     setEconLoading(false);
   };
 
+  const handleBulkAddEconEvents = async () => {
+    setEconLoading(true); setEconResult(null);
+    try {
+      const res = await fetch("/ipo-jp/api/admin/economic-events", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ action:"bulk" }) });
+      const data = await res.json();
+      if (data.error) setEconResult(`❌ ${data.error}`);
+      else {
+        setEconResult(data.added > 0 ? `✅ ${data.added}件を登録しました(登録済みの${data.skipped}件は飛ばしました)` : `✅ すべて登録済みでした(${data.skipped}件)`);
+        const updated = await fetch("/ipo-jp/api/admin/economic-events").then(r=>r.json());
+        if (Array.isArray(updated)) setEconEvents(updated);
+      }
+    } catch { setEconResult("❌ 通信エラー"); }
+    setEconLoading(false);
+  };
+
   const handleDeleteEconEvent = async (id: string) => {
     if (!confirm("このイベントを削除しますか？")) return;
     try {
@@ -742,24 +673,14 @@ export default function AdminPage() {
       const res = await fetch("/ipo-jp/api/admin/add-company", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: manualAddName.trim(),
-          ticker: manualAddTicker.trim() || null,
-          exchange: manualAddExchange || null,
-          listing_date: manualAddListingDate || null,
-          edinet_doc_id: manualAddEdinetDocId.trim() || null,
-          sector: manualAddSector.trim() || null,
-          biz_type: manualAddBizType.trim() || null,
-          ai_summary: manualAddSummary.trim() || null,
-        }),
+        body: JSON.stringify({ name: manualAddName.trim() }),
       });
       const data = await res.json();
       if (data.error) {
         setManualAddResult(`❌ ${data.error}`);
       } else {
         setManualAddResult(`✅ 「${data.company?.name ?? manualAddName}」を登録しました。下の「銘柄分析」で選択して、①から順に実行してください。`);
-        setManualAddName(""); setManualAddTicker(""); setManualAddListingDate("");
-        setManualAddEdinetDocId(""); setManualAddSector(""); setManualAddBizType(""); setManualAddSummary("");
+        setManualAddName("");
         const updated = await fetch("/ipo-jp/api/admin/companies").then(r => r.json());
         if (Array.isArray(updated)) setCompanies(updated);
       }
@@ -1004,24 +925,6 @@ export default function AdminPage() {
                     <p style={{ fontSize:11, color:"#64748b", margin:"0 0 8px" }}>登録後は下の「🔬 銘柄分析」で上場月から選び、通常通り①〜⑥のステップを実行してください。</p>
                     <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:10 }}>
                       <div><label style={labelStyle}>会社名 *</label><input value={manualAddName} onChange={e=>setManualAddName(e.target.value)} placeholder="例：Skyfall" style={inputStyle}/></div>
-                      <div style={{ display:"flex", gap:8 }}>
-                        <div style={{ flex:1 }}><label style={labelStyle}>証券コード</label><input value={manualAddTicker} onChange={e=>setManualAddTicker(e.target.value)} placeholder="例：625A" style={inputStyle}/></div>
-                        <div style={{ flex:1 }}>
-                          <label style={labelStyle}>上場市場</label>
-                          <select value={manualAddExchange} onChange={e=>setManualAddExchange(e.target.value)} style={inputStyle}>
-                            <option value="グロース">グロース</option>
-                            <option value="スタンダード">スタンダード</option>
-                            <option value="プライム">プライム</option>
-                          </select>
-                        </div>
-                      </div>
-                      <div><label style={labelStyle}>上場日</label><input type="date" value={manualAddListingDate} onChange={e=>setManualAddListingDate(e.target.value)} style={inputStyle}/></div>
-                      <div><label style={labelStyle}>EDINET書類ID（空白で①実行時に自動検索）</label><input value={manualAddEdinetDocId} onChange={e=>setManualAddEdinetDocId(e.target.value)} placeholder="例：S100XXXX" style={inputStyle}/></div>
-                      <div style={{ display:"flex", gap:8 }}>
-                        <div style={{ flex:1 }}><label style={labelStyle}>業種</label><input value={manualAddSector} onChange={e=>setManualAddSector(e.target.value)} placeholder="例：サービス業" style={inputStyle}/></div>
-                        <div style={{ flex:1 }}><label style={labelStyle}>事業内容</label><input value={manualAddBizType} onChange={e=>setManualAddBizType(e.target.value)} placeholder="例：〇〇の運営" style={inputStyle}/></div>
-                      </div>
-                      <div><label style={labelStyle}>ひとことAI概要（任意）</label><input value={manualAddSummary} onChange={e=>setManualAddSummary(e.target.value)} placeholder="任意の紹介文" style={inputStyle}/></div>
                     </div>
                     <button onClick={handleManualAddCompany} disabled={manualAddLoading||!manualAddName.trim()} style={btnStyle("#166534", manualAddLoading||!manualAddName.trim())}>
                       {manualAddLoading?"登録中...":"➕ 登録する"}
@@ -1083,76 +986,9 @@ export default function AdminPage() {
                         {healthResult.ok?"✅ 全システム正常":"⚠️ 一部に問題があります"}
                         {healthResult.results && Object.entries(healthResult.results).map(([key,val]:[string,any])=>(
                           <div key={key} style={{ marginTop:4, padding:"4px 8px", borderRadius:6, background:val.ok?"#f0fdf4":"#fef2f2" }}>
-                            {val.ok?"✅":"❌"} {{"supabase":"Supabase DB","claude":"Claude API","edinet":"EDINET API","last_cron":"直近Cron","infographic":"インフォグラフィック生成テスト","x_autopost_flag":"新規IPO時の自動生成フラグ"}[key]??key}: {val.detail}
-                            {key==="infographic" && val.ok && val.url && (
-                              <div style={{ marginTop:6 }}>
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={val.url} alt="テスト生成されたインフォグラフィック" style={{ width:160, height:160, borderRadius:8, border:"1px solid #b3e8ea", display:"block" }} />
-                                <a href={val.url} target="_blank" rel="noopener noreferrer" style={{ fontSize:10, color:"#66c3c6" }}>原寸で開く →</a>
-                              </div>
-                            )}
+                            {val.ok?"✅":"❌"} {{"supabase":"Supabase DB","claude":"Claude API","edinet":"EDINET API","last_cron":"直近Cron"}[key]??key}: {val.detail}
                           </div>
                         ))}
-                      </div>
-                    )}
-                  </div>
-                  <hr style={{ border:"none", borderTop:"1px solid #e2e8f0" }}/>
-                  <div>
-                    <div style={{ fontWeight:700, fontSize:13, color:"#082b2e", marginBottom:2 }}>🖼 インフォグラフィック一括生成 <span style={{ fontSize:10, color:"#94a3b8", marginLeft:6 }}>（過去に分析済みでまだ紹介記事が無い銘柄の分を生成。マーケットトレンドページの「🆕 新規IPO紹介」に表示されます）</span></div>
-                    <p style={{ fontSize:11, color:"#64748b", margin:"0 0 8px" }}>1回のクリックで最大3件ずつ生成します。「残り」が0になるまで、必要な回数だけ押してください。AI分析が未完了の銘柄はスキップされます。※今後新しく分析する銘柄は、分析時に自動で生成・掲載されるためこの操作は不要です。</p>
-                    <button onClick={handleInfographicBackfill} disabled={infoBackfillLoading} style={btnStyle("#d97706", infoBackfillLoading)}>
-                      {infoBackfillLoading?"生成中...":"未生成の銘柄を3件生成"}
-                    </button>
-                    {infoBackfillResult && (
-                      <div style={{ marginTop:8, fontSize:11 }}>
-                        {infoBackfillResult.error && <div style={{ color:"#b91c1c" }}>❌ {infoBackfillResult.error}</div>}
-                        {infoBackfillResult.results?.map((r:any,i:number)=>(
-                          <div key={i} style={{ marginTop:4, padding:"4px 8px", borderRadius:6, background:r.ok?"#f0fdf4":"#fef2f2", color:r.ok?"#166534":"#b91c1c" }}>
-                            {r.ok?"✅":"❌"} {r.name}: {r.detail}
-                          </div>
-                        ))}
-                        {infoBackfillResult.results?.some((r:any)=>r.ok) && (
-                          <div style={{ marginTop:6, fontSize:10, color:"#64748b" }}>
-                            生成した画像・記事はこのadmin画面には表示されません。<a href="/ipo-jp/trends" target="_blank" rel="noopener noreferrer" style={{ color:"#66c3c6" }}>マーケットトレンドページ →</a> の「🆕 新規IPO紹介」でご確認ください。
-                          </div>
-                        )}
-                        {typeof infoBackfillResult.remaining === "number" && (
-                          <div style={{ marginTop:6, fontWeight:700, color:infoBackfillResult.remaining===0?"#166534":"#92400e" }}>
-                            {infoBackfillResult.remaining===0?"✅ すべての銘柄で生成済みです":`残り: ${infoBackfillResult.remaining}件`}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <hr style={{ border:"none", borderTop:"1px solid #e2e8f0" }}/>
-                  <div>
-                    <div style={{ fontWeight:700, fontSize:13, color:"#082b2e", marginBottom:2 }}>🔁 既存インフォグラフィックの作り直し <span style={{ fontSize:10, color:"#94a3b8", marginLeft:6 }}>（デザインをAIスコア+ひとことインサイト中心に刷新。過去に生成済みの画像とトレンドページの紹介記事を新デザインで上書きします）</span></div>
-                    <p style={{ fontSize:11, color:"#64748b", margin:"0 0 8px" }}>
-                      押すたびに新しい上場日順で3件ずつ、既にある画像も上書きで作り直します。
-                      {infoForceResult?.total ? ` これまでに${infoForceOffset}/${infoForceResult.total}件処理済み。` : ""}
-                      全銘柄分を作り直すまで、必要な回数だけ押してください。
-                    </p>
-                    <button onClick={handleInfographicForceRegen} disabled={infoForceLoading} style={btnStyle("#b91c1c", infoForceLoading)}>
-                      {infoForceLoading?"再生成中...":"次の3件を修正版で作り直す"}
-                    </button>
-                    {infoForceResult && (
-                      <div style={{ marginTop:8, fontSize:11 }}>
-                        {infoForceResult.error && <div style={{ color:"#b91c1c" }}>❌ {infoForceResult.error}</div>}
-                        {infoForceResult.results?.map((r:any,i:number)=>(
-                          <div key={i} style={{ marginTop:4, padding:"4px 8px", borderRadius:6, background:r.ok?"#f0fdf4":"#fef2f2", color:r.ok?"#166534":"#b91c1c" }}>
-                            {r.ok?"✅":"❌"} {r.name}: {r.detail}
-                          </div>
-                        ))}
-                        {infoForceResult.results?.some((r:any)=>r.ok) && (
-                          <div style={{ marginTop:6, fontSize:10, color:"#64748b" }}>
-                            生成した画像・記事はこのadmin画面には表示されません。<a href="/ipo-jp/trends" target="_blank" rel="noopener noreferrer" style={{ color:"#66c3c6" }}>マーケットトレンドページ →</a> の「🆕 新規IPO紹介」でご確認ください。
-                          </div>
-                        )}
-                        {infoForceResult.total != null && (
-                          <div style={{ marginTop:6, fontWeight:700, color:infoForceOffset>=infoForceResult.total?"#166534":"#92400e" }}>
-                            {infoForceOffset>=infoForceResult.total?"✅ 全銘柄の作り直しが完了しました":`進捗: ${infoForceOffset}/${infoForceResult.total}件`}
-                          </div>
-                        )}
                       </div>
                     )}
                   </div>
@@ -1189,33 +1025,6 @@ export default function AdminPage() {
                       {notifyLoading?"送信中...":"通知メールを今すぐ送信"}
                     </button>
                     {notifyResult && <p style={{ marginTop:6, fontSize:11, color:notifyResult.startsWith("❌")?"#dc2626":"#166534" }}>{notifyResult}</p>}
-                  </div>
-                  <hr style={{ border:"none", borderTop:"1px solid #e2e8f0" }}/>
-                  <div>
-                    <div style={{ fontWeight:700, fontSize:13, color:"#082b2e", marginBottom:2 }}>🐦 Xテスト投稿 <span style={{ fontSize:10, color:"#94a3b8", marginLeft:6 }}>（本番アカウントに実際に投稿されます。280文字を超える文章が投稿できるかの確認用）</span></div>
-                    <p style={{ fontSize:11, color:"#64748b", margin:"0 0 8px" }}>投稿前に文章の内容を確認してください。投稿後に不要であればXアプリ側で削除できます。</p>
-                    <textarea value={testPostText} onChange={e=>setTestPostText(e.target.value)} rows={6} placeholder="ここにテスト投稿する文章を入力(500〜800文字程度で試すと本来の目的に近い確認になります)"
-                      style={{ ...inputStyle, resize:"vertical" as const, fontFamily:"inherit" }}/>
-                    <p style={{ fontSize:10, color:"#94a3b8", margin:"4px 0 8px" }}>現在の文字数: {testPostText.length}文字</p>
-                    <button onClick={handleTestXPost} disabled={testPostLoading} style={btnStyle("#1d9bf0", testPostLoading)}>
-                      {testPostLoading?"投稿中...":"この内容でXにテスト投稿する"}
-                    </button>
-                    {testPostResult && <p style={{ marginTop:6, fontSize:11, color:testPostResult.startsWith("❌")?"#dc2626":"#166534" }}>{testPostResult}</p>}
-                  </div>
-                  <hr style={{ border:"none", borderTop:"1px solid #e2e8f0" }}/>
-                  <div>
-                    <div style={{ fontWeight:700, fontSize:13, color:"#082b2e", marginBottom:2 }}>📧 X投稿用メール(1日2回・メール送信方式) <span style={{ fontSize:10, color:"#94a3b8", marginLeft:6 }}>（XへのAPI投稿はしません。マイケルさん宛にメールが届きます。通常: 平日(月〜金)の朝6時・夕16時に自動実行。土日は配信しません）</span></div>
-                    <p style={{ fontSize:11, color:"#64748b", margin:"0 0 8px" }}>未送信の新情報(新規IPO承認・マーケットトレンド記事など)を、1件につき1通のメールで送ります。新情報が無いときは、連載の続き・IPO用語ワンポイントなどの予備の原稿を1通送ります。メール内の「この原稿で投稿する」ボタンから、Xの投稿画面が原稿入りで開きます。</p>
-                    <div style={{ display:"flex", gap:8, flexWrap:"wrap" as const }}>
-                      <button onClick={()=>handleRunAutoPost("morning")} disabled={!!autoPostLoading} style={btnStyle("#1d9bf0", !!autoPostLoading)}>
-                        {autoPostLoading==="morning"?"送信中...":"朝6時の便をメールで今すぐ送る"}
-                      </button>
-                      <button onClick={()=>handleRunAutoPost("evening")} disabled={!!autoPostLoading} style={btnStyle("#1d9bf0", !!autoPostLoading)}>
-                        {autoPostLoading==="evening"?"送信中...":"夕16時の便をメールで今すぐ送る"}
-                      </button>
-                    </div>
-                    <p style={{ fontSize:10, color:"#94a3b8", margin:"6px 0 0" }}>押した時点で未送信の原稿がすべて送られます(送信済みのものは二重には送られません)。cronの実行が遅れても、その時点で未送信のものを必ず送ります。</p>
-                    {autoPostResult && <p style={{ marginTop:6, fontSize:11, color:autoPostResult.startsWith("❌")?"#dc2626":autoPostResult.startsWith("⚠️")?"#b45309":"#166534" }}>{autoPostResult}</p>}
                   </div>
                 </div>
               )}
@@ -1260,6 +1069,13 @@ export default function AdminPage() {
                   <hr style={{ border:"none", borderTop:"1px solid #e2e8f0" }}/>
                   <div>
                     <div style={{ fontWeight:700, fontSize:13, color:"#082b2e", marginBottom:4 }}>🌐 経済指標カレンダー登録 <span style={{ fontSize:10, color:"#94a3b8", marginLeft:6 }}>（年に数回）</span></div>
+                    <div style={{ marginBottom:14, padding:"10px 12px", background:"#f0f9ff", borderRadius:8 }}>
+                      <p style={{ fontSize:11, color:"#334155", margin:"0 0 8px" }}>米雇用統計・米CPI・FOMC・日銀の2027年分を、公式日程にもとづいてまとめて登録します。すでに登録済みの日付は飛ばすので、何度押しても二重にはなりません。</p>
+                      <button onClick={handleBulkAddEconEvents} disabled={econLoading} style={btnStyle("#0369a1", econLoading)}>
+                        {econLoading?"登録中...":"🌐 経済指標を一括登録する"}
+                      </button>
+                    </div>
+                    <div style={{ fontSize:11, color:"#64748b", marginBottom:6 }}>1件ずつ追加する場合:</div>
                     <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:12 }}>
                       <div><label style={labelStyle}>日付 *</label><input type="date" value={econDate} onChange={e=>setEconDate(e.target.value)} style={inputStyle}/></div>
                       <div>
@@ -1267,7 +1083,7 @@ export default function AdminPage() {
                         <select value={econType} onChange={e=>setEconType(e.target.value)} style={inputStyle}>
                           <option value="FOMC">🇺🇸 FOMC</option>
                           <option value="日銀">🇯🇵 日銀金融政策決定会合</option>
-                          <option value="NFP">📊 米雇用統計（NFP）</option>
+                          <option value="米雇用統計">📊 米雇用統計（NFP）</option>
                           <option value="CPI">📈 米CPI</option>
                         </select>
                       </div>
