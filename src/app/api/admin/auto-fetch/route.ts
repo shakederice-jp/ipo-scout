@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { isInvestmentCorporation, isSameCompanyName } from "@/lib/edinet";
+import { isInvestmentCorporation, isSameCompanyName, normalizeTicker, isSameTicker } from "@/lib/edinet";
 
 
 function extractJson(text: string): string {
@@ -36,7 +36,7 @@ export async function POST() {
       .from("ipo_companies")
       .select("id, name, ticker, listing_date, bb_start_date, apply_start_date");
     const existingRows: any[] = existing || [];
-    const existingTickers = new Set(existingRows.map((r: any) => r.ticker).filter(Boolean));
+    const existingTickers = new Set(existingRows.map((r: any) => normalizeTicker(r.ticker)).filter(Boolean));
 
     // IPOスケジュールを取得
     const html = await fetch("https://96ut.com/ipo/schedule.php?year=2026").then(r => r.text());
@@ -65,12 +65,14 @@ ${sourceText}
     let filled = 0;
     for (const ipo of candidates) {
       const sameRow = existingRows.find(r =>
-        (ipo.ticker && r.ticker && r.ticker === ipo.ticker) || isSameCompanyName(r.name, ipo.name)
+        isSameTicker(ipo.ticker, r.ticker) || isSameCompanyName(r.name, ipo.name)
       );
       if (sameRow) {
         // 登録済み: 空欄になっている証券コード・日付だけを補う(すでに入っている値は書き換えない)
         const patch: Record<string, any> = {};
-        if (!sameRow.ticker && ipo.ticker) patch.ticker = ipo.ticker;
+        if (!sameRow.ticker && ipo.ticker) patch.ticker = normalizeTicker(ipo.ticker);
+        // 証券コードが5文字(EDINET形式の「249A0」など)で入っていたら、4文字の正しい形に直す
+        if (sameRow.ticker && ipo.ticker && isSameTicker(ipo.ticker, sameRow.ticker) && sameRow.ticker !== normalizeTicker(sameRow.ticker)) patch.ticker = normalizeTicker(sameRow.ticker);
         if (!sameRow.listing_date && ipo.listing_date) patch.listing_date = ipo.listing_date;
         if (!sameRow.bb_start_date && ipo.bb_start_date) patch.bb_start_date = ipo.bb_start_date;
         if (!sameRow.apply_start_date && ipo.apply_start_date) patch.apply_start_date = ipo.apply_start_date;
@@ -80,11 +82,11 @@ ${sourceText}
         }
         continue;
       }
-      if (ipo.ticker && existingTickers.has(ipo.ticker)) continue;
+      if (ipo.ticker && existingTickers.has(normalizeTicker(ipo.ticker))) continue;
       newIpos.push(ipo);
       // 同じ表の中に同じ会社が2行あっても二重登録しないよう、登録予定として一覧に加えておく
       existingRows.push({ id: "", name: ipo.name, ticker: ipo.ticker ?? null });
-      if (ipo.ticker) existingTickers.add(ipo.ticker);
+      if (ipo.ticker) existingTickers.add(normalizeTicker(ipo.ticker));
     }
 
     let added = 0;
@@ -150,7 +152,7 @@ ${check.issues}
 
         // Step4: Supabaseに保存
         await supabase.from("ipo_companies").insert({
-          name: ipo.name, ticker: ipo.ticker,
+          name: ipo.name, ticker: normalizeTicker(ipo.ticker),
           // 2026/12/18修正: AIが推測した市場(または「グロース」の初期値)をそのまま入れていたため、名証・福証の銘柄が
           // 「プライム」「グロース」と誤登録された。常に「未確認」にして、市場の自動確認(verify-exchange)で確定させる。
           exchange: "未確認",

@@ -28,6 +28,25 @@ export function normalizeCompanyName(s: string | null | undefined): string {
     .trim();
 }
 
+// 2026/12/27新設: 証券コードの表記をそろえる。
+// 当サイトの証券コード(ticker)は「249A」「7203」のように4文字。一方、EDINET(金融庁の開示システム)の
+// 証券コードは末尾に「0」が付いた5文字(「249A0」「72030」)で出てくる。EDINETの値をそのまま保存すると、
+//  ・IPOスケジュール表の「249A」と一致せず、同じ銘柄が別の行として二重登録される
+//  ・株価の取得(「249A0.T」では取れない)や公募価格の照合が失敗する
+// という不具合になる(ヒューマンアジャストで発生)。保存・照合の前に必ずこの関数を通す。
+export function normalizeTicker(code: string | null | undefined): string | null {
+  const s = String(code ?? "").normalize("NFKC").trim().toUpperCase().replace(/\s/g, "");
+  if (!s) return null;
+  if (s.length === 5 && s.endsWith("0")) return s.slice(0, 4);
+  return s;
+}
+
+export function isSameTicker(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = normalizeTicker(a);
+  const y = normalizeTicker(b);
+  return !!x && !!y && x === y;
+}
+
 // 一方の社名にだけ付いていても同じ会社とみなす語(「◯◯ホールディングス」と「◯◯」など)
 const ALLOWED_EXTRA = new Set(["hd", "グル-プ", "group", "ジャパン", "japan"]);
 

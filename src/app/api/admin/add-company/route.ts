@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isAdminRequest } from "@/lib/admin-auth";
-import { isInvestmentCorporation } from "@/lib/edinet";
+import { isInvestmentCorporation, normalizeTicker } from "@/lib/edinet";
 
 // 2026/8/31追記: Skyfall(625A)がEDINET自動検出のスキャン窓(直近5日)を過ぎて
 // 見落とされたまま二度と自動登録されない不具合が発覚したことを受けて新設。
@@ -81,6 +81,8 @@ export async function POST(req: NextRequest) {
       const v = body[field];
       if (typeof v === "string" && v.trim()) insertRow[field] = v.trim();
     }
+
+    if (insertRow.ticker) insertRow.ticker = normalizeTicker(insertRow.ticker);
 
     // 2026/12/18追加: 上場市場が空欄のまま登録されると、市場の自動確認(verify-exchange)の対象から漏れていた。
     // 空欄のときは「未確認」にして、翌朝の自動確認で必ず確定させる。

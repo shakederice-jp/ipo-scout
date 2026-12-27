@@ -137,6 +137,23 @@ if (noAnalysisEarly && noAnalysisEarly.length > 0) {
     }
   }
 
+  // ⑥ 証券コードの形式チェック(2026/12/27追加)
+  // 証券コードは4文字(「249A」など)が正しい。EDINET形式の5文字(「249A0」)で入ると、IPOスケジュール表の
+  // 銘柄と照合できず二重登録になったり、株価が取れなくなったりする。
+  {
+    const { data: tickerRows } = await supabase
+      .from("ipo_companies")
+      .select("id, name, ticker")
+      .or(NOT_HIDDEN_FILTER)
+      .not("ticker", "is", null);
+    const badTickers = (tickerRows ?? []).filter((c: any) => String(c.ticker).trim().length !== 4);
+    if (badTickers.length > 0) {
+      issues.push(`⚠️ 証券コードが4文字ではない銘柄（${badTickers.length}件）:\n` +
+        badTickers.map((c: any) => `  - 「${c.name}」（${c.ticker}）`).join("\n") +
+        `\n  → admin画面の「🛠 手動実行ツール」内「🗑 銘柄を削除」にある「🧹 重複銘柄・証券コードを整理する」で、自動で直せます。`);
+    }
+  }
+
   // 問題があれば管理者通知
   if (issues.length > 0) {
     await notifyAdmin(

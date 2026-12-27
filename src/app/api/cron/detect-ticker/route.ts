@@ -15,6 +15,7 @@ import {
   normalizeName,
 } from "@/lib/ipo-facts";
 import { SELF_URL } from "@/lib/base-path";
+import { normalizeTicker } from "@/lib/edinet";
 
 // 証券コード(ticker)・公募価格の自動検出バッチ。
 //
@@ -173,8 +174,8 @@ export async function GET(req: NextRequest) {
     .or(NOT_CANCELLED_FILTER)
     .gte("listing_date", since);
   for (const c of (priced ?? []) as any[]) {
-    const matsuiPrices = matsuiRows.filter((r) => r.code === c.ticker && r.ipoPrice != null).map((r) => r.ipoPrice as number);
-    const jpxPrice = exchangeListings.get(c.ticker)?.ipoPrice ?? null;
+    const matsuiPrices = matsuiRows.filter((r) => r.code === normalizeTicker(c.ticker) && r.ipoPrice != null).map((r) => r.ipoPrice as number);
+    const jpxPrice = exchangeListings.get(normalizeTicker(c.ticker) ?? "")?.ipoPrice ?? null;
     if (matsuiPrices.length === 0 || jpxPrice == null) continue;
     if (!matsuiPrices.every((p) => p === jpxPrice)) continue; // 2つの情報源で食い違う場合は触らない
     if (Number(c.ipo_price) === jpxPrice) continue; // 一致していれば問題なし
@@ -191,7 +192,8 @@ export async function GET(req: NextRequest) {
     const { row, ambiguous } = findMatsuiRow(company.name, listingStr, matsuiRows);
 
     // 証券コードの候補(既に入っていればそれを使う)
-    let code: string | null = company.ticker ?? row?.code ?? null;
+    // 2026/12/27修正: EDINET形式の5文字(「249A0」)で登録されていても、4文字(「249A」)にそろえて照合・価格確認する
+    let code: string | null = normalizeTicker(company.ticker ?? row?.code ?? null);
     let codeSource = company.ticker ? "登録済み" : row ? "松井証券の一覧" : "";
     if (!code && !ambiguous) {
       // 松井証券の一覧に無い場合は、取引所の新規上場一覧から会社名で探す

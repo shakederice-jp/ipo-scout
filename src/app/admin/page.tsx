@@ -705,16 +705,22 @@ export default function AdminPage() {
       }).then(r => r.json());
       const plan = await post(false);
       if (plan.error) { setMergeResult(`❌ ${plan.error}`); setMergeLoading(false); return; }
-      if (!plan.groups || plan.groups.length === 0) { setMergeResult("✅ 重複している銘柄はありません"); setMergeLoading(false); return; }
-      const text = plan.groups.map((g: any) =>
+      const fixes: any[] = plan.ticker_fixes ?? [];
+      if ((!plan.groups || plan.groups.length === 0) && fixes.length === 0) { setMergeResult("✅ 重複している銘柄も、直すべき証券コードもありません"); setMergeLoading(false); return; }
+      const dupText = (plan.groups ?? []).map((g: any) =>
         `・${g.name}: ${g.remove.length}件を削除し、分析データの多い1件を残します` +
         (g.fill_fields.length > 0 ? `(残す側の空欄を補います)` : "")
       ).join("\n");
-      if (!confirm(`次の銘柄の重複を整理します。\n\n${text}\n\n削除した行は元に戻せません。実行しますか？`)) { setMergeLoading(false); return; }
+      const fixText = fixes.map((x: any) => `・${x.name}: 証券コード ${x.from} → ${x.to}`).join("\n");
+      const msg = [
+        dupText ? `【重複の整理】\n${dupText}` : "",
+        fixText ? `【証券コードの直し】\n${fixText}` : "",
+      ].filter(Boolean).join("\n\n");
+      if (!confirm(`次の内容を実行します。\n\n${msg}\n\n削除した行は元に戻せません。実行しますか？`)) { setMergeLoading(false); return; }
       const res = await post(true);
       if (res.error) setMergeResult(`❌ ${res.error}`);
       else if (res.failed?.length) setMergeResult(`⚠️ 一部失敗: ${res.failed.join(" / ")}`);
-      else setMergeResult(`✅ ${res.merged.length}件の重複を整理しました: ${res.merged.join("、")}`);
+      else setMergeResult(`✅ 重複${res.merged.length}件を整理し、証券コード${res.fixed_tickers?.length ?? 0}件を直しました`);
       const updated = await fetch("/ipo-jp/api/admin/companies").then(r => r.json());
       if (Array.isArray(updated)) setCompanies(updated);
     } catch { setMergeResult("❌ 通信エラー"); }
@@ -974,9 +980,9 @@ export default function AdminPage() {
                     </button>
                     {deleteCompanyResult && <p style={{ marginTop:8, fontSize:11, color:deleteCompanyResult.startsWith("❌")?"#dc2626":"#166534" }}>{deleteCompanyResult}</p>}
                     <div style={{ marginTop:12, paddingTop:12, borderTop:"1px dashed #e2e8f0" }}>
-                      <p style={{ fontSize:11, color:"#64748b", margin:"0 0 8px" }}>同じ会社が二重に登録されているときは、こちらで自動的に1つにまとめられます(実行前に内容を確認できます)。</p>
+                      <p style={{ fontSize:11, color:"#64748b", margin:"0 0 8px" }}>同じ会社が二重に登録されているときや、証券コードが5文字(例: 249A0)で入っているときは、こちらで自動的に直せます(実行前に内容を確認できます)。</p>
                       <button onClick={handleMergeDuplicates} disabled={mergeLoading} style={btnStyle("#0369a1", mergeLoading)}>
-                        {mergeLoading?"確認中...":"🧹 重複銘柄を整理する"}
+                        {mergeLoading?"確認中...":"🧹 重複銘柄・証券コードを整理する"}
                       </button>
                       {mergeResult && <p style={{ marginTop:8, fontSize:11, color:mergeResult.startsWith("❌")||mergeResult.startsWith("⚠️")?"#dc2626":"#166534" }}>{mergeResult}</p>}
                     </div>

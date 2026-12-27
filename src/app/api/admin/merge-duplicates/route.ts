@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isAdminRequest } from "@/lib/admin-auth";
-import { isSameCompanyName } from "@/lib/edinet";
+import { isSameCompanyName, isSameTicker, normalizeTicker } from "@/lib/edinet";
 import { NOT_HIDDEN_FILTER } from "@/lib/listing-cancel";
 
 // 2026/12/27新設: 同じ会社が2行以上登録されてしまった場合の「重複の自動整理」。
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
       used.add(a.id);
       for (const b of list) {
         if (used.has(b.id)) continue;
-        const sameTicker = a.ticker && b.ticker && a.ticker === b.ticker;
+        const sameTicker = isSameTicker(a.ticker, b.ticker);
         if (sameTicker || g.some(x => isSameCompanyName(x.name, b.name))) {
           g.push(b);
           used.add(b.id);
@@ -87,14 +87,22 @@ export async function POST(req: NextRequest) {
       };
     });
 
+    // 証券コードの表記直し: EDINET形式の5文字(「249A0」)で保存されているものを、4文字(「249A」)に直す
+    // (重複グループの「残す行」は、あとで整理する際にこの直しも受ける)
+    const removeIds = new Set(plan.flatMap(p => p.remove.map(r => r.id)));
+    const tickerFixes = list
+      .filter(r => r.ticker && normalizeTicker(r.ticker) !== r.ticker && !removeIds.has(r.id))
+      .map(r => ({ id: r.id, name: r.name, from: r.ticker as string, to: normalizeTicker(r.ticker) as string }));
+
     if (!execute) {
-      return NextResponse.json({ groups: plan.map(({ _fill, ...p }) => p) });
+      return NextResponse.json({ groups: plan.map(({ _fill, ...p }) => p), ticker_fixes: tickerFixes.map(({ id, ...x }) => x) });
     }
 
     const done: string[] = [];
     const failed: string[] = [];
     for (const p of plan) {
       try {
+        if (typeof p._fill.ticker === "string") p._fill.ticker = normalizeTicker(p._fill.ticker);
         if (Object.keys(p._fill).length > 0) {
           const { error: upErr } = await supabase.from("ipo_companies").update(p._fill).eq("id", p.keep.id);
           if (upErr) throw new Error(`補完に失敗: ${upErr.message}`);
@@ -111,7 +119,14 @@ export async function POST(req: NextRequest) {
         failed.push(`${p.name}: ${e?.message ?? e}`);
       }
     }
-    return NextResponse.json({ success: failed.length === 0, merged: done, failed });
+    // 証券コードの表記直し(重複整理のあとで行うので、正しい4文字のコードが重複しない)
+    const fixedTickers: string[] = [];
+    for (const fx of tickerFixes) {
+      const { error: tErr } = await supabase.from("ipo_companies").update({ ticker: fx.to }).eq("id", fx.id);
+      if (tErr) failed.push(`${fx.name}(証券コード ${fx.from}→${fx.to}): ${tErr.message}`);
+      else fixedTickers.push(`${fx.name} ${fx.from}→${fx.to}`);
+    }
+    return NextResponse.json({ success: failed.length === 0, merged: done, failed, fixed_tickers: fixedTickers });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message ?? "整理に失敗しました" }, { status: 500 });
   }

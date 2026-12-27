@@ -5,7 +5,7 @@ import { postToX } from "@/lib/post-to-x";
 import { xShortPostLinkHtml } from "@/lib/x-short-link";
 import Anthropic from "@anthropic-ai/sdk";
 import { internalAuthHeaders } from "@/lib/admin-auth";
-import { isSameCompanyName, isInvestmentCorporation } from "@/lib/edinet";
+import { isSameCompanyName, isInvestmentCorporation, normalizeTicker, isSameTicker } from "@/lib/edinet";
 import { SELF_URL } from "@/lib/base-path";
 
 const getSupabase = () => createClient(
@@ -169,8 +169,8 @@ const { data: edinetCompanyList } = await supabase
 
       // 証券コードが判明していれば、訂正書類を待たずどのタイミングの書類でも即座に反映する
       if (targetCompany && doc.secCode && !targetCompany.ticker) {
-        await supabase.from("ipo_companies").update({ ticker: doc.secCode }).eq("id", targetCompany.id);
-        results.push(`🔢 証券コード自動反映: ${companyName} → ${doc.secCode}`);
+        await supabase.from("ipo_companies").update({ ticker: normalizeTicker(doc.secCode) }).eq("id", targetCompany.id);
+        results.push(`🔢 証券コード自動反映: ${companyName} → ${normalizeTicker(doc.secCode)}`);
       }
 
       if (!targetCompany) {
@@ -190,7 +190,7 @@ const { data: edinetCompanyList } = await supabase
         {
           const { data: freshList } = await supabase.from("ipo_companies").select("id, name, ticker, edinet_doc_id, raw_prospectus");
           const already = (freshList ?? []).find((r: any) =>
-            isNameMatch(companyName, r.name) || (doc.secCode && r.ticker && String(doc.secCode).slice(0, 4) === String(r.ticker).slice(0, 4))
+            isNameMatch(companyName, r.name) || isSameTicker(doc.secCode, r.ticker)
           );
           if (already) {
             if (!already.edinet_doc_id) {
@@ -233,7 +233,8 @@ const { data: edinetCompanyList } = await supabase
             .from("ipo_companies")
             .insert({
               name: companyName,
-              ticker: edinetCo?.security_code ?? null,
+              // EDINETの証券コードは末尾に0が付いた5文字なので、4文字にそろえて保存する(2026/12/27修正)
+              ticker: normalizeTicker(edinetCo?.security_code ?? doc.secCode),
               exchange: "未確認",
               sector: analysis.sector,
               biz_type: analysis.biz_type,
@@ -327,7 +328,7 @@ for (const date of dates) {
 
       if (priceData.success && priceData.price) {
         const price = priceData.price;
-        const securityCode = doc.secCode || null;
+        const securityCode = normalizeTicker(doc.secCode);
         await supabase
           .from("ipo_companies")
           .update({
