@@ -1,4 +1,5 @@
 {
+  "regions": ["syd1"],
   "crons": [
     {"path": "/ipo-jp/api/cron/notify", "schedule": "0 9 * * 5"},
     {"path": "/ipo-jp/api/cron/weekly-slides", "schedule": "0 6 * * 5"},
