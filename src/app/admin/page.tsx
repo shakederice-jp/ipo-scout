@@ -96,6 +96,10 @@ export default function AdminPage() {
   const [deleteCompanyId, setDeleteCompanyId] = useState("");
   const [deleteCompanyLoading, setDeleteCompanyLoading] = useState(false);
   const [deleteCompanyResult, setDeleteCompanyResult] = useState<string | null>(null);
+  const [tickerCompanyId, setTickerCompanyId] = useState("");
+  const [tickerInput, setTickerInput] = useState("");
+  const [tickerLoading, setTickerLoading] = useState(false);
+  const [tickerResult, setTickerResult] = useState<string | null>(null);
   const [mergeLoading, setMergeLoading] = useState(false);
   const [mergeResult, setMergeResult] = useState<string | null>(null);
   const [econResult, setEconResult] = useState<string | null>(null);
@@ -696,6 +700,27 @@ export default function AdminPage() {
   // 誤って登録された銘柄(空の重複行等)を安全に削除できるようにする。
   // 削除は取り消せないため、確認ダイアログで会社名を明示し、
   // API側でも会社名の一致確認を行ってから削除する二重チェックにしている。
+  // 2026/12/27追加: 証券コードの修正(株価・時価総額が取れない原因になるため、管理画面から直せるようにした)
+  const handleSetTicker = async () => {
+    if (!tickerCompanyId || !tickerInput.trim()) return;
+    setTickerLoading(true); setTickerResult(null);
+    try {
+      const res = await fetch("/ipo-jp/api/admin/set-ticker", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ company_id: tickerCompanyId, ticker: tickerInput }),
+      });
+      const data = await res.json();
+      if (data.error) setTickerResult(`❌ ${data.error}`);
+      else {
+        setTickerResult(`✅ 「${data.name}」の証券コードを ${data.from ?? "未設定"} → ${data.to} に直しました${data.priceNote ?? ""}`);
+        setTickerInput("");
+        const updated = await fetch("/ipo-jp/api/admin/companies").then(r => r.json());
+        if (Array.isArray(updated)) setCompanies(updated);
+      }
+    } catch { setTickerResult("❌ 通信エラー"); }
+    setTickerLoading(false);
+  };
+
   // 2026/12/27追加: 同じ会社が二重に登録されたとき、まとめて1つに整理する(先に内容を見せて、了承してから実行)
   const handleMergeDuplicates = async () => {
     setMergeLoading(true); setMergeResult(null);
@@ -971,7 +996,7 @@ export default function AdminPage() {
                       <select value={deleteCompanyId} onChange={e=>setDeleteCompanyId(e.target.value)} style={{ ...inputStyle, flex:1 }}>
                         <option value="">-- 削除する銘柄を選択 --</option>
                         {companies.map(c => (
-                          <option key={c.id} value={c.id}>{c.name}（{c.listing_date ?? "日付未定"}）</option>
+                          <option key={c.id} value={c.id}>{c.name}（{c.ticker ?? "コード未定"}・{c.listing_date ?? "日付未定"}）</option>
                         ))}
                       </select>
                     </div>
@@ -979,6 +1004,22 @@ export default function AdminPage() {
                       {deleteCompanyLoading?"削除中...":"🗑 削除する"}
                     </button>
                     {deleteCompanyResult && <p style={{ marginTop:8, fontSize:11, color:deleteCompanyResult.startsWith("❌")?"#dc2626":"#166534" }}>{deleteCompanyResult}</p>}
+                    <div style={{ marginTop:12, paddingTop:12, borderTop:"1px dashed #e2e8f0" }}>
+                      <div style={{ fontWeight:700, fontSize:13, color:"#082b2e", marginBottom:4 }}>🔢 証券コードを修正 <span style={{ fontSize:10, color:"#94a3b8", marginLeft:6 }}>（株価・時価総額が出ないとき）</span></div>
+                      <div style={{ display:"flex", gap:8, marginBottom:8, flexWrap:"wrap" as const }}>
+                        <select value={tickerCompanyId} onChange={e=>{ setTickerCompanyId(e.target.value); setTickerResult(null); }} style={{ ...inputStyle, flex:"2 1 220px" }}>
+                          <option value="">-- 銘柄を選択 --</option>
+                          {companies.map(c => (
+                            <option key={c.id} value={c.id}>{c.name}（{c.ticker ?? "コード未定"}）</option>
+                          ))}
+                        </select>
+                        <input value={tickerInput} onChange={e=>setTickerInput(e.target.value)} placeholder="正しいコード 例：249A" style={{ ...inputStyle, flex:"1 1 140px" }}/>
+                      </div>
+                      <button onClick={handleSetTicker} disabled={tickerLoading||!tickerCompanyId||!tickerInput.trim()} style={btnStyle("#0369a1", tickerLoading||!tickerCompanyId||!tickerInput.trim())}>
+                        {tickerLoading?"保存中...":"🔢 証券コードを保存する"}
+                      </button>
+                      {tickerResult && <p style={{ marginTop:8, fontSize:11, color:tickerResult.startsWith("❌")?"#dc2626":"#166534" }}>{tickerResult}</p>}
+                    </div>
                     <div style={{ marginTop:12, paddingTop:12, borderTop:"1px dashed #e2e8f0" }}>
                       <p style={{ fontSize:11, color:"#64748b", margin:"0 0 8px" }}>同じ会社が二重に登録されているときや、証券コードが5文字(例: 249A0)で入っているときは、こちらで自動的に直せます(実行前に内容を確認できます)。</p>
                       <button onClick={handleMergeDuplicates} disabled={mergeLoading} style={btnStyle("#0369a1", mergeLoading)}>
