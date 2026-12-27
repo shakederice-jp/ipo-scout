@@ -21,7 +21,9 @@ export async function deleteCompanyCascade(
     const { error } = await supabase.from("ipo_companies").delete().eq("id", id);
     if (!error) return { ok: true, cleaned };
     const isFk = (error as any).code === "23503" || /foreign key constraint/i.test(error.message);
-    const table = /on table "([^"]+)"/.exec(error.message)?.[1];
+    // エラー文は「update or delete on table "ipo_companies" violates foreign key constraint "○○_fkey" on table "△△"」の形。
+    // 片づける対象は最後の「on table」に書かれた表(△△)で、最初の ipo_companies ではない
+    const table = /constraint "[^"]+" on table "([^"]+)"/.exec(error.message)?.[1];
     if (!isFk || !table || cleaned.includes(table)) return { ok: false, error: error.message };
 
     let handled = false;
