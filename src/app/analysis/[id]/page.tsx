@@ -1,5 +1,5 @@
 import { HIDDEN_STATUS } from "@/lib/listing-cancel";
-import { fetchIpoCompanyById, fetchIpoCompanies, createSupabaseServerClient, createSupabaseRouteClient } from "@/lib/supabase/server";
+import { fetchIpoCompanyForPage, fetchIpoCompanies, createSupabaseServerClient, createSupabaseRouteClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 import { createClient } from "@supabase/supabase-js";
 import AnalysisClient from "@/components/AnalysisClient";
@@ -12,18 +12,8 @@ import { buildKeyFacts } from "@/lib/key-facts";
 import { notFound } from "next/navigation";
 
 async function fetchCompany(id: string) {
-  // ハイフンを含む場合はUUID、そうでなければティッカーコードとして検索
-  if (id.includes("-")) {
-    return fetchIpoCompanyById(id);
-  }
-  const supabase = createSupabaseServerClient();
-  if (!supabase) return { data: null, error: new Error("no client") };
-  const { data, error } = await supabase
-    .from("ipo_companies")
-    .select("*")
-    .eq("ticker", id.toUpperCase())
-    .single();
-  return { data, error };
+  // 2026/12/27改修: 必要な列だけを読み、同じ表示の中で二重に取得しない(src/lib/supabase/server.ts)
+  return fetchIpoCompanyForPage(id);
 }
 
 // この銘柄をこのユーザーが閲覧できるかどうかを判定する
@@ -151,6 +141,8 @@ export default async function AnalysisPage({ params }: { params: Promise<{ id: s
 
   // 無料公開対象の銘柄かどうか(月初3銘柄まで)はfetchIpoCompanies側で計算済み
   const isFreeCompany = (allCompanies as any[] | null)?.find((c) => c.id === company.id)?.is_free ?? false;
+  // 2026/12/27改修: 「最新情報」の取得を、アクセス権の確認と同時に始める(順番待ちをなくす)
+  const newsPromise = getLatestNews(company.id, 5).catch(() => []);
   const { hasAccess, userId } = await checkAccess(company.id, isFreeCompany);
   console.error("課金判定診断:", "company.id=", company.id, "isFreeCompany=", isFreeCompany, "hasAccess=", hasAccess);
 
@@ -195,7 +187,7 @@ export default async function AnalysisPage({ params }: { params: Promise<{ id: s
   // long_term_strength を無料ユーザーに送らない従来の処理もこの中に含めている。
   const companyForClient = toClientCompany(co, hasAccess);
   // 2026/10/24追加(束D・⑦): 「この銘柄の最新情報」欄のデータ(取得に失敗しても分析ページは表示する)
-  const latestNews = await getLatestNews(company.id, 5).catch(() => []);
+  const latestNews = await newsPromise;
 
   const ticker = co.ticker;
   const canonicalId = ticker ?? company.id;

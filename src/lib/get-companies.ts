@@ -45,13 +45,26 @@ export async function getCompanies(): Promise<CompanyListItem[]> {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  const { data, error } = await supabase
-    .from("ipo_companies")
-    .select(
-      "id, ticker, name, exchange, sector, biz_type, price_range_min, price_range_max, listing_date, listing_date_confirmed, apply_start_date, bb_start_date, lockup_90_date, lockup_180_date, status, highlight, ai_score, ai_summary, ipo_price, initial_price, price_change_rate, created_at, updated_at, extra:structured_data->extra_facts, cancel:structured_data->listing_cancel"
+  // 2026/12/27改修(表示速度): 銘柄一覧の取得と「直近の株価」の取得を同時に走らせる。
+  //  以前は、(1)銘柄一覧 → (2)公募価格ありの全銘柄の株価履歴を全件(新しい順)読む、を順番に実行しており、
+  //  トップページとAPIの表示に約2秒かかっていた。いまは直近6日分の株価だけを銘柄一覧と並行して読み、
+  //  それでも見つからない銘柄(上場から日が経ち、株価の記録が止まっている銘柄など)だけ個別に補う。
+  const recentCutoff = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  const [mainRes, recentRes] = await Promise.all([
+    supabase
+      .from("ipo_companies")
+      .select(
+        "id, ticker, name, exchange, sector, biz_type, price_range_min, price_range_max, listing_date, listing_date_confirmed, apply_start_date, bb_start_date, lockup_90_date, lockup_180_date, status, highlight, ai_score, ai_summary, ipo_price, initial_price, price_change_rate, created_at, updated_at, extra:structured_data->extra_facts, cancel:structured_data->listing_cancel"
     )
-    .or(NOT_HIDDEN_FILTER) // 2026/12/18: 名証・福証・札証のみの銘柄(対象外)は、カレンダー・一覧・各ページに出さない
-    .order("listing_date", { ascending: true });
+      .or(NOT_HIDDEN_FILTER) // 2026/12/18: 名証・福証・札証のみの銘柄(対象外)は、カレンダー・一覧・各ページに出さない
+      .order("listing_date", { ascending: true }),
+    supabase
+      .from("stock_price_history")
+      .select("company_id, price, price_date")
+      .gte("price_date", recentCutoff)
+      .order("price_date", { ascending: false }),
+  ]);
+  const { data, error } = mainRes;
 
   if (error) {
     throw new Error(error.message);
@@ -60,19 +73,40 @@ export async function getCompanies(): Promise<CompanyListItem[]> {
   // 2026/9/6新設: 「100万円投資シミュレーション」の現在評価額表示用。
   // 公募価格(ipo_price)が確定している銘柄について stock_price_history から最新株価を取得する。
   const priceTargetIds = (data ?? []).filter((c: any) => c.ipo_price).map((c: any) => c.id);
+  const targetSet = new Set<string>(priceTargetIds);
 
-  let latestPrices: Record<string, number> = {};
-  if (priceTargetIds.length > 0) {
+  const latestPrices: Record<string, number> = {};
+  for (const row of recentRes.data ?? []) {
+    if (targetSet.has(row.company_id) && latestPrices[row.company_id] === undefined) {
+      latestPrices[row.company_id] = row.price;
+    }
+  }
+
+  // 直近6日に株価がない銘柄だけ、それぞれの最新の1件を取りにいく(多い場合は、まとめて1回で読む)
+  const missingIds = priceTargetIds.filter((id: string) => latestPrices[id] === undefined);
+  if (missingIds.length > 0 && missingIds.length <= 30) {
+    const rows = await Promise.all(
+      missingIds.map((id: string) =>
+        supabase
+          .from("stock_price_history")
+          .select("company_id, price, price_date")
+          .eq("company_id", id)
+          .order("price_date", { ascending: false })
+          .limit(1)
+      )
+    );
+    for (const r of rows) {
+      const row = r.data?.[0];
+      if (row && latestPrices[row.company_id] === undefined) latestPrices[row.company_id] = row.price;
+    }
+  } else if (missingIds.length > 30) {
     const { data: historyRows } = await supabase
       .from("stock_price_history")
       .select("company_id, price, price_date")
-      .in("company_id", priceTargetIds)
+      .in("company_id", missingIds)
       .order("price_date", { ascending: false });
-
     for (const row of historyRows ?? []) {
-      if (latestPrices[row.company_id] === undefined) {
-        latestPrices[row.company_id] = row.price;
-      }
+      if (latestPrices[row.company_id] === undefined) latestPrices[row.company_id] = row.price;
     }
   }
 
