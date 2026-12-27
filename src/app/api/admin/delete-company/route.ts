@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isAdminRequest } from "@/lib/admin-auth";
+import { deleteCompanyCascade } from "@/lib/delete-company";
 
 // 2026/8/31追記: 「かがやきホールディングス」が重複登録された事故の後始末として新設。
 // 誤って登録された銘柄(空の重複行や、テスト登録等)を管理者がadmin画面から
@@ -46,13 +47,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { error: deleteError } = await supabase
-      .from("ipo_companies")
-      .delete()
-      .eq("id", company_id);
-
-    if (deleteError) {
-      return NextResponse.json({ error: deleteError.message }, { status: 500 });
+    // 他の表(X投稿の予約など)が、この銘柄を参照していても削除できるよう、関連データを片づけながら消す
+    const del = await deleteCompanyCascade(supabase, company_id);
+    if (!del.ok) {
+      return NextResponse.json({ error: del.error }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, deleted_name: company.name });

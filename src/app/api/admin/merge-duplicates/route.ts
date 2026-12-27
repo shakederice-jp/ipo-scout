@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { isSameCompanyName, isSameTicker, normalizeTicker } from "@/lib/edinet";
 import { NOT_HIDDEN_FILTER } from "@/lib/listing-cancel";
+import { deleteCompanyCascade } from "@/lib/delete-company";
 
 // 2026/12/27新設: 同じ会社が2行以上登録されてしまった場合の「重複の自動整理」。
 // 1) 会社名(株式会社の有無・全角半角・空白の違いを無視)または証券コードが同じ行をグループにまとめる
@@ -15,12 +16,6 @@ const getSupabase = () => createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
-
-// company_id で銘柄に紐づく表(付け替えに失敗しても処理は止めない)
-const LINKED_TABLES = [
-  "favorite_companies", "purchased_stocks", "virtual_investments", "stock_price_history",
-  "company_news", "company_news_state", "paid_access_logs", "infographics",
-];
 
 function richness(row: Record<string, any>): number {
   let n = 0;
@@ -108,11 +103,8 @@ export async function POST(req: NextRequest) {
           if (upErr) throw new Error(`補完に失敗: ${upErr.message}`);
         }
         for (const r of p.remove) {
-          for (const table of LINKED_TABLES) {
-            await supabase.from(table).update({ company_id: p.keep.id }).eq("company_id", r.id);
-          }
-          const { error: delErr } = await supabase.from("ipo_companies").delete().eq("id", r.id);
-          if (delErr) throw new Error(`削除に失敗: ${delErr.message}`);
+          const del = await deleteCompanyCascade(supabase, r.id, p.keep.id);
+          if (!del.ok) throw new Error(`削除に失敗: ${del.error}`);
         }
         done.push(p.name);
       } catch (e: any) {
