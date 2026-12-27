@@ -6,6 +6,7 @@ import LevelIntroBanner from "@/components/LevelIntroBanner";
 import Footer from "@/components/Footer";
 import InstallPwaButton from "@/components/InstallPwaButton";
 import ReferralCapture from "@/components/ReferralCapture";
+import AnalyticsClicks from "@/components/AnalyticsClicks";
 import { AppProvider } from "@/contexts/AppContext";
 
 export const metadata: Metadata = {
@@ -62,9 +63,23 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="icon" href="/ipo-jp/icon-192.png?v=3" type="image/png" />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }} />
         <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
+        {/* 2026/12/27変更(サイト分析の改善): 運営者本人のアクセスをアクセス解析から外す。
+            ①管理画面(/ipo-jp/admin 配下)は計測しない。
+            ②「?ga_off=1」を付けてサイトを開くと、そのブラウザは以後ずっと計測しない(「?ga_off=0」で解除)。
+            GA4の「ga-disable-測定ID」を true にすると、そのページでは一切データが送られない。 */}
         <Script id="ga4-init" strategy="afterInteractive">{`
+          (function(){
+            try {
+              var q = location.search || '';
+              if (q.indexOf('ga_off=1') !== -1) localStorage.setItem('ga_off', '1');
+              if (q.indexOf('ga_off=0') !== -1) localStorage.removeItem('ga_off');
+              var off = localStorage.getItem('ga_off') === '1' || location.pathname.indexOf('/ipo-jp/admin') === 0;
+              if (off) window['ga-disable-${GA_ID}'] = true;
+            } catch (e) {}
+          })();
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
+          window.gtag = gtag;
           gtag('js', new Date());
           gtag('config', '${GA_ID}');
         `}</Script>
@@ -86,6 +101,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AppProvider>
           <ReferralCapture />
+          <AnalyticsClicks />
           <AppHeader />
           <LevelIntroBanner />
           <div className="app-content">{children}</div>

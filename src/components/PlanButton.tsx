@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { PlanKey } from "@/lib/plan-catalog";
+import { trackEvent } from "@/lib/ga";
 export type { PlanKey };
 
 const DEFAULT_MESSAGE_STYLE: CSSProperties = {
@@ -39,6 +40,8 @@ export function PlanButton({
     setMessage(null);
     setAlready(false);
     setBusy(auto ? "auto" : "click");
+    // 2026/12/27追加(サイト分析の改善): 申込ボタンが押された回数をGA4に記録する(決済画面へ進む前の段階)
+    if (!auto) trackEvent("begin_checkout", { plan, page_path: location.pathname });
     try {
       const res = await fetch("/ipo-jp/api/checkout", {
         method: "POST",

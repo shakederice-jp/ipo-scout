@@ -98,7 +98,7 @@ export default function PlansPage() {
             変更せず、どのプランでも共通で得られる強みとして訴求する。 */}
         <div style={{ marginTop: -32, marginBottom: 24, backgroundColor: "white", borderRadius: 14, border: `1.5px solid ${C.teal}`, padding: "14px 20px", textAlign: "center", boxShadow: "0 2px 8px rgba(0,0,0,0.06)" }}>
           <p style={{ fontSize: 13, color: C.nav, fontWeight: 700, lineHeight: 1.8, margin: 0 }}>
-            ✅ 超短期・短期・長期といった、IPO当選・デイトレード狙いだけじゃない、今までにない画期的な分析が、どのプランでもお読みいただけます。
+            ✅ 当選狙いやデイトレードだけにとどまらない、超短期・短期・長期の投資スタイル別の分析が、どのプランでもお読みいただけます。
           </p>
         </div>
 

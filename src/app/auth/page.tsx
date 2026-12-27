@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { trackEvent } from "@/lib/ga";
 import { useReferralStatus } from "@/components/ReferralStatus";
 import { NEXT_COOKIE } from "@/lib/post-login";
 import { SHOWCASE_MODE } from "@/lib/showcase";
@@ -117,11 +118,14 @@ export default function AuthPage() {
       }
       setSentTo(email.trim());
       setMessage(referralNote.trim() || null);
+      // 2026/12/27追加(サイト分析の改善): 会員登録の申込みが受け付けられた回数をGA4に記録する
+      trackEvent("sign_up", { method: "email" });
     }
     } else {
       const { data: signInData, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setError("メールアドレスまたはパスワードが違います");
       else {
+        trackEvent("login", { method: "email" });
         // 2026/9/26追加: 確認メールのリンクを別の端末で開いた等で、紹介特典がまだ適用されていない場合は
         // ログインのタイミングで適用する(条件チェックはサーバー側。対象外なら何もしない)
         if ((signInData?.user?.user_metadata as any)?.pending_referral_code) {

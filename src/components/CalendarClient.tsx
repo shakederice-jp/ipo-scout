@@ -636,6 +636,10 @@ export default function CalendarClient({ initialCompanies = [] }: CalendarClient
                                 ¥{simValue!.toLocaleString()}
                                 <span style={{ fontSize:12 }}>{"（"}{isUp ? "+" : ""}{simPct}%{"）"}</span>
                               </span>
+                              {/* 2026/12/27追加(サイト分析の改善): 仮の計算であること・将来を保証しないことを、数字のすぐ近くに明記する */}
+                              <span style={{ flexBasis:"100%", fontSize:10, color:"#64748b", lineHeight:1.6 }}>
+                                {lang === "ja" ? "※公募価格と直近の株価をもとにした参考の計算です。将来の成果を保証するものではありません。" : "* Illustrative calculation based on the IPO price and the latest price. It does not guarantee future results."}
+                              </span>
                             </div>
                           )}
                         </>

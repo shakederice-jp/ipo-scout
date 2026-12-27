@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import { getCompanies, type CompanyListItem } from "@/lib/get-companies";
 import { todayJst, jpDate, shortDate, priceRangeText, yen, pctText, companySlug } from "@/lib/jp-format";
@@ -5,6 +6,7 @@ import { Page, Crumbs, H1, Lead, Card, H2, P, Table, RelatedLinks, Disclaimer, J
 import WeeklyBriefSignup from "@/components/WeeklyBriefSignup";
 import TrendsLinkCard from "@/components/TrendsLinkCard";
 import { SHOWCASE_MODE } from "@/lib/showcase";
+import { withBase } from "@/lib/base-path";
 
 // 2026/10/18新設(SEO・GEO対応): 「IPO スケジュール 2026」などで検索する人向けの一覧表ページ。
 // 登録済みの銘柄から自動で作る(銘柄の追加・上場日の更新は、30分以内に手作業なしで反映される)。
@@ -120,8 +122,9 @@ export default async function SchedulePage() {
       {/* 2026/10/20追加(案2): 毎週金曜18時の「IPO週報」(無料)の申込みカード */}
       <WeeklyBriefSignup />
 
-      {[...byMonth.entries()].map(([k, list]) => (
-        <Card key={k}>
+      {[...byMonth.entries()].map(([k, list], monthIdx) => (
+        <Fragment key={k}>
+        <Card>
           <H2>{monthLabel(k)}に上場予定のIPO（{list.length}社）</H2>
           <Table
             head={["上場日", "銘柄", "市場", "仮条件", "公募価格", "BB開始", "申込開始"]}
@@ -136,6 +139,27 @@ export default async function SchedulePage() {
             ])}
           />
         </Card>
+        {/* 2026/12/27追加(サイト分析の改善): 一覧表を見て帰られる人が多かったため、最初の月の表の直後に、
+            銘柄の分析レポートと関連ページへの入口(行き先の説明つき)を置く。 */}
+        {monthIdx === 0 && (
+          <Card>
+            <H2>気になる銘柄は、分析レポートへ</H2>
+            <P>表の銘柄名をタップすると、目論見書をAIが解析した分析レポートへ進めます。上場日が近い銘柄から読むのがおすすめです。</P>
+            <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+              {[
+                { href: "/results", label: "📊 初値の結果一覧", note: "公募価格と初値の差を、過去の銘柄で確かめられます。" },
+                { href: "/lockup", label: "🔓 ロックアップ解除予定", note: "株が売られやすくなる時期を、事前に確認できます。" },
+                { href: "/how-to-apply", label: "📝 IPOの申込方法", note: "はじめての方向けに、申込みの流れを説明しています。" },
+              ].map((l) => (
+                <a key={l.href} href={withBase(l.href)} style={{ display: "block", textDecoration: "none", padding: "10px 12px", borderRadius: 10, border: `1px solid ${C.border}`, backgroundColor: C.bg }}>
+                  <div style={{ fontSize: 13, fontWeight: 900, color: C.nav }}>{l.label} →</div>
+                  <div style={{ fontSize: 11, color: "#475569", lineHeight: 1.6, marginTop: 2 }}>{l.note}</div>
+                </a>
+              ))}
+            </div>
+          </Card>
+        )}
+        </Fragment>
       ))}
 
       {recent.length > 0 && (

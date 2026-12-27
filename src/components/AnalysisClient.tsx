@@ -14,6 +14,8 @@ import {
 } from "@/components/VizTables";
 import { useState, useEffect } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { trackEvent } from "@/lib/ga";
+import NextReadCard from "@/components/NextReadCard";
 import { PlanButton } from "@/components/PlanButton";
 import { SHOWCASE_MODE } from "@/lib/showcase";
 import { NineCrossCard, AxisBadge } from "@/components/NineCross";
@@ -849,7 +851,7 @@ function VirtualInvestmentTracker({companyId,ipoPrice,userId}:{companyId:string;
         <div style={{fontWeight:900,fontSize:14,color:DARK}}>もし実際に100万円投資していたら</div>
       </div>
       <p style={{fontSize:11,color:"#64748b",lineHeight:1.7,margin:"0 0 12px"}}>
-        公募価格(¥{ipoPrice.toLocaleString()})で100万円ぶん(約{shares.toFixed(0)}株相当)を購入したと仮定し、実際の株価の値動きを毎日追跡します。マイページでいつでも現在の評価額・損益（基準額100万円からの＋○○％／－○○％表示つき）を確認できます。
+        公募価格(¥{ipoPrice.toLocaleString()})で100万円ぶん(約{shares.toFixed(0)}株相当)を購入したと仮定し、実際の株価の値動きを毎日追跡します。マイページでいつでも現在の評価額・損益（基準額100万円からの＋○○％／－○○％表示つき）を確認できます。これは仮定にもとづく参考の計算であり、将来の成果を保証するものではありません。
       </p>
 
       {!userId ? (
@@ -907,6 +909,13 @@ export default function AnalysisClient({company,initialAnalysis,visualizationDat
       setUserId(data.session?.user?.id??null);
     });
   },[]);
+
+  // 2026/12/27追加(サイト分析の改善): 銘柄の分析レポートが開かれた回数をGA4に記録する
+  // (どの銘柄が読まれているか・無料で読めた/読めなかったかの把握用)
+  useEffect(()=>{
+    trackEvent("view_analysis",{ticker:(company as any).ticker??"",level,has_access:hasAccess});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[company.id]);
 
   if(!analysis) return (
     <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",backgroundColor:"#eef9f9"}}>
@@ -1828,6 +1837,7 @@ export default function AnalysisClient({company,initialAnalysis,visualizationDat
             </div>
           );
         })()}
+        <NextReadCard current={{id:company.id,ticker:(company as any).ticker}} allCompanies={allCompanies} level={level} loggedIn={!!userId}/>
         <div style={{textAlign:"center",fontSize:10,color:"#94a3b8",paddingTop:8}}>
           <div style={{fontWeight:900,fontSize:11,color:"#64748b",marginBottom:4}}>⚠ 免責事項</div>
           <p style={{lineHeight:1.7,maxWidth:560,margin:"0 auto 8px"}}>
