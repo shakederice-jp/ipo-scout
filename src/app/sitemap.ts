@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { SHOWCASE_MODE } from "@/lib/showcase";
 import { NOT_HIDDEN_FILTER } from "@/lib/listing-cancel";
+import { isRecurringTrendTitle } from "@/lib/trend-recurring";
 
 export default async function sitemap() {
   const supabase = createClient(
@@ -19,7 +20,7 @@ export default async function sitemap() {
   // こちらは全期間の記事を対象にする。生成後に中身が変わることは無いためmonthly扱い)。
   const { data: trendArticles } = await supabase
     .from("market_trends")
-    .select("id, fetched_at")
+    .select("id, title, fetched_at")
     .eq("is_theme_article", true)
     .order("fetched_at", { ascending: false });
 
@@ -66,7 +67,8 @@ export default async function sitemap() {
     priority: 0.7,
   }));
 
-  const trendArticlePages = (trendArticles ?? []).map(a => ({
+  // 2026/12/30: 日次の定型記事(カレンダー・スコア傾向等)は、薄い重複に見えるためサイトマップに載せない
+  const trendArticlePages = (trendArticles ?? []).filter(a => !isRecurringTrendTitle(a.title)).map(a => ({
     url: `${baseUrl}/trends/${a.id}`,
     lastModified: new Date(a.fetched_at ?? new Date()),
     changeFrequency: "monthly" as const,

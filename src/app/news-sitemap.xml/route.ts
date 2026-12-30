@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { isRecurringTrendTitle } from "@/lib/trend-recurring";
 
 // 2026/9/5新設: Googleニュース向けの専用サイトマップ。通常のsitemap.ts(標準サイトマップ)
 // とは別に、news:news拡張形式のXMLで返す必要があるため、next-sitemapのMetadata規約
@@ -29,6 +30,7 @@ export async function GET() {
       .replace(/'/g, "&apos;");
 
   const urlEntries = (articles ?? [])
+    .filter((a) => !isRecurringTrendTitle(a.title)) // 2026/12/30: noindexにした定型記事は載せない
     .map((a) => {
       const loc = `https://finance-tower.com/ipo-jp/trends/${a.id}`;
       return `  <url>

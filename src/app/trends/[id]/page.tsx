@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { isRecurringTrendTitle } from "@/lib/trend-recurring";
 
 // 2026/9/5新設: Googleニュース向けサイトマップを実現するには、記事ごとに固有のURLが
 // 必要(Googleニュースサイトマップの仕様上、1URLにつき1記事)。これまでトレンドの
@@ -74,11 +75,16 @@ function renderContent(content: string): React.ReactNode {
 // (1つの文字列を複数の用途で使い回すと片方に合わせて片方が壊れる、というappeal_narrative
 // 新設時と同じ教訓を踏まえた設計)。会社名を含まない記事(経済指標カレンダー等)は
 // ブランド名を付けるだけの軽い調整に留める。
-function buildSeoMeta(rawTitle: string, content: string): { title: string; description: string } {
+function buildSeoMeta(rawTitle: string, content: string, fetchedAt?: string | null): { title: string; description: string } {
   const fallback = content.replace(/\s+/g, " ").trim().slice(0, 140);
   const brand = "大手町調査室九課";
+  // 2026/12/30: 同じ題名の記事が数百件あったため、日付(日本時間)を題名に入れて区別する
+  const day = fetchedAt
+    ? new Date(fetchedAt).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" }).replace(/^(\d+)\/(\d+)\/(\d+)$/, "$1年$2月$3日")
+    : "";
+  const dated = (s: string) => (day ? `${s}（${day}）` : s);
   const m = rawTitle.match(/^(.+?)\(([^)]+)\)$/);
-  if (!m) return { title: `${rawTitle}｜${brand}`, description: fallback };
+  if (!m) return { title: `${dated(rawTitle)}｜${brand}`, description: fallback };
 
   const label = m[1];
   const companyName = m[2].split("・")[0];
@@ -113,7 +119,7 @@ function buildSeoMeta(rawTitle: string, content: string): { title: string; descr
       description: `${companyName}のIPO情報。上場日・事業内容・目論見書の要点をAIが解析。${fallback}`.slice(0, 160),
     };
   }
-  return { title: `${rawTitle}｜${brand}`, description: fallback };
+  return { title: `${dated(rawTitle)}｜${brand}`, description: fallback };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -121,7 +127,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const article = await fetchArticle(id);
   if (!article) return { title: "記事が見つかりません" };
 
-  const { title, description } = buildSeoMeta(article.title, article.content as string);
+  const { title, description } = buildSeoMeta(article.title, article.content as string, article.fetched_at);
   const url = `https://finance-tower.com/ipo-jp/trends/${id}`;
   const image = article.image_url || "https://finance-tower.com/ipo-jp/ogp.png";
 
@@ -144,6 +150,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       images: [image],
     },
     alternates: { canonical: url },
+    // 2026/12/30: 日次の定型記事は検索結果に出さない(リンクはたどってよい)
+    ...(isRecurringTrendTitle(article.title) ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
